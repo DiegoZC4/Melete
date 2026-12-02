@@ -73,10 +73,22 @@
     });
   }
   async function check(repair = false) {
-    const serial = ++checkNumber, ctrl = navigator.serviceWorker.controller;
-    if (ctrl?.scriptURL !== workerURL) return false;
+    const serial = ++checkNumber, service = navigator.serviceWorker;
     try {
-      const reply = await ask(ctrl,repair);
+      // Firefox can leave this tab's controller unresponsive after an update
+      // in another tab. The active registration owns the verified offline copy.
+      const registration = reg || await service.getRegistration(base.href);
+      const owner = () => registration?.scope === base.href && registration.active
+        ? registration.active : service.controller;
+      const worker = owner();
+      if (worker?.scriptURL !== workerURL) return false;
+      let reply;
+      try { reply = await ask(worker,repair); }
+      catch (error) {
+        const next = owner();
+        if (next === worker || next?.scriptURL !== workerURL) throw error;
+        reply = await ask(next,repair);
+      }
       if (serial === checkNumber) show(reply?.ready ? (reply.build===build?"ready":"older") : "failed");
       lastCheck = Date.now();
       return Boolean(reply?.ready);

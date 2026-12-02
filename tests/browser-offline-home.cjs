@@ -53,7 +53,23 @@ async function run(engine,localDir) {
     };
     const ready=async(f)=>{
       const status=f.locator('#offlineReady[data-state=ready]');
-      await status.waitFor({state:'attached',timeout:45000});
+      try{await status.waitFor({state:'attached',timeout:45000});}
+      catch(error){
+        const snapshot=await f.locator('#offlineReady').evaluate(b=>({state:b.dataset.state,title:b.title})).catch(()=>null);
+        const sw=await f.page().evaluate(async()=>{
+          const r=await navigator.serviceWorker.getRegistration();
+          async function status(w){if(!w)return null;return new Promise(resolve=>{
+            const ch=new MessageChannel();const finish=v=>{clearTimeout(timeout);ch.port1.close();resolve(v);};
+            const timeout=setTimeout(()=>finish('no reply'),1500);
+            ch.port1.onmessage=e=>finish(e.data);w.postMessage({type:'melete:offline-check'},[ch.port2]);
+          });}
+          const ctrl=navigator.serviceWorker.controller;
+          return {control:ctrl?.state,installing:r?.installing?.state,waiting:r?.waiting?.state,active:r?.active?.state,
+            same:ctrl===r?.active,reply:await status(ctrl),activeReply:await status(r?.active),caches:await caches.keys(),
+            expected:document.querySelector('#melete-offline-install')?.textContent.match(/const build = "([^"]+)"/)?.[1]};
+        });
+        throw new Error('offline state: '+JSON.stringify({snapshot,sw}),{cause:error});
+      }
       assert.equal(await status.isVisible(),false,'success should not occupy the transport');
       assert.equal(await status.textContent(),'');
       assert.equal(await f.locator('.transport-primary #offlineReady').count(),0,'no offline badge is mounted in the playbar');
@@ -120,6 +136,14 @@ async function run(engine,localDir) {
     assert.equal(await page.locator('meta[name=qa-release]').getAttribute('content'),'second');
     assert.equal(mediaRequests.length,media.size,'GUI updates must not fetch the same MP3s again');
     await sibling.close();
+    stage='read the installed copy when the tab controller no longer answers';
+    const staleTab=await ctx.newPage();
+    await staleTab.addInitScript(()=>{
+      if(window!==window.top)return;
+      const stale={scriptURL:new URL('melete-offline.js',location.href).href,postMessage(){}};
+      Object.defineProperty(navigator.serviceWorker,'controller',{get:()=>stale});
+    });
+    await staleTab.goto(link,{waitUntil:'commit'});await ready(await active(staleTab,target));await staleTab.close();
     await first.evaluate(audioRig,{synthetic:true,hz:220});await section(first,'practice');await enableSing(first);
     await first.locator('#microphoneCheck[data-state=signal]').waitFor({state:'attached'});
     await ctx.close();ctx=null;
