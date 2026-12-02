@@ -1,0 +1,35 @@
+.ensemble-mode :is(#takePanel,#pitchCapture) { display:none!important; }
+#ensemblePanel { padding:8px 12px; background:var(--panel); color:var(--ink); border-bottom:1px solid var(--line); }
+#ensemblePanel[hidden] { display:none; }
+.ens-toolbar,.ens-space { display:flex; align-items:center; gap:6px; }
+.ens-toolbar { flex-wrap:wrap; margin-bottom:6px; }
+.ens-toolbar h2 { font-size:1rem; margin:0 8px 0 0; }
+#ensemblePanel :is(button,select,input:not([type=range])) { font:inherit; font-size:.82rem; padding:3px 6px; min-height:28px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:4px; }
+#ensemblePanel select { max-width:min(100%,22rem); }
+#ensemblePanel [data-e=time] { font-variant-numeric:tabular-nums; min-width:4ch; }
+#ensemblePanel[data-state=recording] [data-e=record] { color:var(--ink); border:2px solid #d66466; }
+.ens-space { display:grid; grid-template-columns:minmax(16rem,25rem) minmax(0,1fr); align-items:stretch; }
+.ens-space table { border-collapse:collapse; width:100%; font-size:.8rem; }
+.ens-space :is(td,th) { padding:1px 4px; text-align:left; }
+.ens-space th { color:var(--muted); font-weight:600; }
+.ens-space tbody tr { border-bottom:1px solid var(--line); }
+.ens-space tbody tr td:first-child { border-left:4px solid var(--lane); }
+.ens-space input:not([type=range]) { width:100%; min-width:4em; }
+.ens-space meter { width:3em; max-width:100%; accent-color:var(--lane); }
+.ens-space td:last-child { min-width:3ch; font-variant-numeric:tabular-nums; }
+.ens-plot { position:relative; min-width:0; min-height:150px; }
+.ens-plot canvas { width:100%; height:100%; position:absolute; inset:0; }
+.ens-plot:has(input:not([hidden])) canvas { height:calc(100% - 22px); }
+.ens-plot input { position:absolute; bottom:0; width:100%; height:18px; }
+#ensemblePanel [data-e=status] { margin:4px 0 0; min-height:1em; font-size:.8rem; color:var(--muted); }
+@media(max-width:680px) {
+  /* The normal mobile settings are a dropdown over the score. The channel
+     controls must stay reachable even while the conductor adjusts the mix. */
+  .ensemble-mode .transport { position:relative; }
+  .ensemble-mode .settings-panel { position:static; }
+  .ens-space { grid-template-columns:minmax(0,1fr); }
+  #ensemblePanel { padding:6px; }
+  .ens-space :is(td,th) { padding-inline:2px; }
+  #ensemblePanel select { max-width:100%; }
+}
+@media print { #ensemblePanel { display:none; } }

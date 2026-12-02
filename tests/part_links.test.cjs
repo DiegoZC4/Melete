@@ -25,7 +25,7 @@ function fixture({names = SEED, practicePart = null, divisi = {}, view = 'standa
   const forbidden = name => () => assert.fail(`${name} must not run when a part is chosen`);
   const element = (extra = {}) => ({hidden: true, textContent: '', contains: () => false,
     classList: {contains: () => false}, focus() {}, ...extra});
-  const c = vm.createContext({
+  const c = vm.createContext({ensembleTracks:0,
     URL, stationReview:null, reviewMix:null, compPanel:null, vowelView:null,
     sequence: {}, pitchTraceBaseKey: '', pitchTraceKey: '',pendingMixReceipt:null,lastGuideChannel:null,
     parts: names.map((name, index) => ({index, id: `P${index + 1}`, name,

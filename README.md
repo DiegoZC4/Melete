@@ -382,6 +382,38 @@ optional and is not installed or needed on other machines.
 
 ## Sharing And Recording
 
+### Ensemble capture
+
+Open a player or collection with `?tracks=8` (or `?song=the-seed&tracks=8`).
+An integer from 2 to 12 enables the ensemble workspace. The ordinary player
+does not change. Opening the link does not open a microphone.
+
+Connect each receiver's individual output to a different recorder input.
+Select the recorder's **multitrack USB interface** mode, not its stereo mix.
+Choose **Find inputs**, select the interface, then assign the physical channel,
+singer and written part on each row. Multiple singers can sing the same part.
+Check one mic at a time: only the corresponding meter should rise appreciably.
+Close mics reduce bleed; they do not eliminate it. A recorder's SD track count
+is not proof that a particular browser or USB driver can capture that many inputs.
+Desktop Chrome or Edge is a good first test: where available Melete reads
+the track's separate PCM planes before Web Audio can downmix them. Elsewhere
+it checks the channel count reaching a discrete AudioWorklet. It does not
+pad missing inputs.
+
+**Record** starts all lanes together on one input sample clock, independently
+of score playback. The live chart is concert pitch against elapsed time, not a
+score-synchronized grade. **Stop** saves the session on this browser. Choose
+it in the session list to review, scrub or export. No audio or contours are
+uploaded; this mode saves pitch contours, not WAVs. For audio backups, also
+record the isolated channels on the recorder. The JSON export contains singer,
+part, physical channel, sample rates and frame times, with absolute MIDI cents
+(A4 = 6900) or null for unvoiced windows. Completed checkpoints remain
+available as partial sessions after interruption.
+
+Without hardware, choose **Test signals (no mic)**. Synthetic sessions are
+labelled separately. A mono or stereo device cannot masquerade as eight
+microphones; identical active signals also raise a routing warning.
+
 - Send `dist/index.html`, or host it on any static **HTTPS** website.
 - Ordinary playback works offline. Microphone access depends on the browser's
   permissions and secure-context rules; HTTPS or localhost is the reliable

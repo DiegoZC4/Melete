@@ -1,6 +1,8 @@
 (() => {
   "use strict";
   const rehearsalReview = window.MeleteRehearsalReview;
+  const ensembleTracks = !rehearsalReview && !window.MELETE_CONDUCTOR_VIEW &&
+    (window.MELETE_ENSEMBLE_TRACKS || window.MeleteEnsemble.requested(location.search));
 
   // Handle fullscreen before tips, popovers or settings consume Escape.
   let fullscreenExitedAt = -Infinity;
@@ -290,7 +292,7 @@
   let singEnabled = false, singArmGeneration=0, songRecordingHandoff=null;
   let songSetupMemory=null, micSessionActive=!window.frameElement?.hasAttribute("data-melete-collection-player");
   function wantsPitchCapture() {
-    return !rehearsalReview && !conductorMode && singEnabled;
+    return !ensembleTracks && !rehearsalReview && !conductorMode && singEnabled;
   }
   // A collection's hidden song stays inactive until melete:activate.
   let pitchCapturePageActive = !window.frameElement?.inert;
@@ -3440,7 +3442,7 @@
   }
 
   function showPartChooser({ only = null, channels = null, note = "", title = "Which part do you sing?" } = {}) {
-    if (mixerParts.length<2) return;
+    if (ensembleTracks || mixerParts.length<2) return;
     elements.partChooserTitle.textContent = title;
     const choices = [...(channels || mixerParts.filter(part => !only || only.includes(part.source)))]
       .sort((a, b) => window.MeleteTakePitch.compareParts(a.short, b.short));
@@ -9389,7 +9391,7 @@
   }
 
   async function togglePitchCapture() {
-    if(!ready || conductorMode || rehearsalReview)return;
+    if(!ready || conductorMode || rehearsalReview || ensembleTracks)return;
     songRecordingHandoff=null;
     if (wantsPitchCapture() && !nativeInputNeedsRetry()) {
       disablePitchCapture();
@@ -12427,6 +12429,7 @@
   elements.playPause.addEventListener("click", togglePracticePlayback);
   document.addEventListener("melete:restore-position", event => restorePlaybackPosition(event.detail?.milliseconds));
   function restoreSongRecording(session, linkedPart, link) {
+    if (ensembleTracks) return;
     if (!session || conductorMode || rehearsalReview) { void restorePitchCapture(); return; }
     const handoff = songRecordingHandoff = {session};
     singEnabled = session.sing;
@@ -12913,6 +12916,8 @@
       partDivisi = analysePartDivisi();
       mixerParts = window.MeleteDivisiMixer.channels(parts, partDivisi);
       prepareVoicePalette();
+      if (ensembleTracks) window.MeleteEnsembleView.mount({count:ensembleTracks, song:takeSongKey(),
+        parts:mixerParts, pitchy:()=>embeddedText("pitchy-runtime")});
       // One key per kind of saved data, named after the song and never
       // versioned. Keying on the build's fingerprint meant every rebuild of the
       // same song started from nothing and left the last build's data behind,
@@ -12932,7 +12937,7 @@
       legacyAnnotationKeys = [`${songKey("notes")}:v3`, `${songKey("notes")}:v2`,
         `choir-practice:${buildMetadata.fingerprint}:v2:notes`];
       partChooserKey = songKey("part-chooser");
-      setSettingsOpen(rehearsalReview ? false : loadSettingsOpenState(), { persist: false });
+      setSettingsOpen(rehearsalReview || ensembleTracks ? false : loadSettingsOpenState(), { persist: false });
       if (!rehearsalReview) loadPreferences();
       pitchTraceKey = roleTraceKey(practicePartIndex);
       if (conductorMode) {

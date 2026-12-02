@@ -304,7 +304,7 @@ console.log(JSON.stringify([
         self.assertIn('localStorage.setItem(settingsPanelPreferenceKey, expanded ? "open" : "closed")', app)
         self.assertIn("function setSettingsOpen(open, { persist = true } = {})", app)
         self.assertIn('settingsPanelPreferenceKey = songKey(conductorMode ? "conductor-settings-open" : "settings-open");', app)
-        self.assertIn("setSettingsOpen(rehearsalReview ? false : loadSettingsOpenState(), { persist: false })", app)
+        self.assertIn("setSettingsOpen(rehearsalReview || ensembleTracks ? false : loadSettingsOpenState(), { persist: false })", app)
         self.assertIn("if (isMobileSettingsDevice()) setSettingsOpen(false)", app)
         self.assertIn("--selection-highlight: color-mix(in srgb, var(--accent-bright) 14%, transparent)", styles)
         self.assertIn("--selection-highlight: color-mix(in srgb, var(--accent-bright) 19%, transparent)", styles)

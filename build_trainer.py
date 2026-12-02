@@ -1991,6 +1991,9 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
         app = read_required(TEMPLATE_DIR / "take_cleanup.js") + "\n" + app
         app = read_required(TEMPLATE_DIR / "take_pitch.js") + "\n" + app
         app = read_required(TEMPLATE_DIR / "live_pitch.js") + "\n" + app
+        app = (read_required(TEMPLATE_DIR / "ensemble.js") + "\n"
+               + read_required(TEMPLATE_DIR / "ensemble_view.js") + "\n" + app)
+        styles += "\n" + read_required(TEMPLATE_DIR / "ensemble.css")
         vowel_panel = getattr(args, "experimental_vowel_panel", False)
         template = template.replace("{{EXPERIMENTAL_VOWEL_PANEL}}", read_required(TEMPLATE_DIR / "vowel_panel.html") if vowel_panel else "")
         template = template.replace("{{EXPERIMENTAL_VOWEL_TOGGLE}}",

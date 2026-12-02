@@ -43,6 +43,7 @@
   const players = new Map();
   const conductorView = bundle.conductor === true;
   const initialQuery = new URLSearchParams(location.search);
+  const ensembleTracks = /^(?:[2-9]|1[0-2])$/.test(initialQuery.get("tracks") || "") ? Number(initialQuery.get("tracks")) : 0;
   const conductorDrill = initialQuery.get("drill");
   const mode = initialQuery.get("mode") ?? (initialQuery.has("station") ? "station" : "");
   const stationView = mode === "station";
@@ -272,6 +273,7 @@
     try {
       const modeScript = (conductorView ? `<script data-conductor-bootstrap>window.MELETE_CONDUCTOR_VIEW=true;window.MELETE_CONDUCTOR_DRILL=${JSON.stringify(["downbeats", "cold", "gaps"].includes(conductorDrill) ? conductorDrill : null)};<\/script>` : "")
         + (stationView ? "<script data-station-bootstrap>window.MELETE_STATION=true;<\/script>" : "")
+        + (ensembleTracks ? `<script>window.MELETE_ENSEMBLE_TRACKS=${ensembleTracks};<\/script>` : "")
         + (song.portableState ? `<script data-portable-bootstrap>window.MELETE_PORTABLE_STATE=${scriptJson(song.portableState)};<\/script>` : "");
       currentFrame.srcdoc = song.chunks.map(decode).join("").replace(/<head\s*>/i, "$&" + modeScript);
       panel.append(currentFrame);

@@ -1,3 +1,11 @@
+# Ensemble microphone inputs (2026-12-02)
+
+- Optional `?tracks=2` through `?tracks=12`: map discrete interface inputs
+  to singers and parts, plot their pitches together, checkpoint and export
+  local contour sessions. Includes a no-microphone test source.
+- A stereo mix is not separated into singers. Actual multichannel delivery
+  must be verified on the recorder, OS and browser used at rehearsal.
+
 # Finding recorded takes (2026-11-26, local)
 
 - The Record table offers a switch above the rows whenever the other timing

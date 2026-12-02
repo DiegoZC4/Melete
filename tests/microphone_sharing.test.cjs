@@ -18,7 +18,7 @@ function fixture() {
   const audio = {state: 'suspended', addEventListener() {},
     async resume() { this.state = 'running'; }, async suspend() { this.state = 'suspended'; },
     createAnalyser: () => ({}), createMediaStreamSource: () => ({connect() {}, disconnect() {}})};
-  const c = vm.createContext({
+  const c = vm.createContext({ensembleTracks:0,
     ready:true, conductorMode: false, rehearsalReview:null, stationReview:null, reviewMix:null, pitchCaptureState: 'off', takeState: 'off', microphoneRequest: null,
     singEnabled:false,singArmGeneration:0,compPanel:null,practicePartIndex:0,mixerParts:[{}],takeNotice:'',recordingLoopSpec:()=>null,loadTakeLibrary:async()=>{},
     retainRecordingInput:false, preparingCapture:null, pitchCapturePageActive: true, micSessionActive:true, micOpenedHere:false, micOwnershipEpoch:0, DOMException, setTimeout, pitchCaptureNotice: '',

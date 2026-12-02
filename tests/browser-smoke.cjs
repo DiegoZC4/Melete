@@ -93,6 +93,8 @@ async function main() {
       return context;
     };
     const focused = Object.keys(process.env).some(key => /^QA_.*_ONLY$/.test(key) && process.env[key]);
+    if(!focused || process.env.QA_ENSEMBLE_INPUT_ONLY)
+      results.push({ensembleInput:await require('./browser-ensemble-input.cjs').checkEnsembleInput(newContext,origin)});
     if (!focused || process.env.QA_TABLET_ONLY)
       results.push({tabletSettings:await require('./browser-tablet-settings.cjs').checkTabletSettings(browser,temporary)});
     if (!focused || process.env.QA_REVIEW_CACHE_ONLY)
@@ -119,6 +121,7 @@ async function main() {
     if (!focused || process.env.QA_REFERENCE_ONLY) results.push({referenceCache:await require('./browser-hosted-references.cjs').checkHostedReferences(browser,temporary)});
     if (!focused || process.env.QA_ROUTES_ONLY) results.push({practiceRoutes:await checkPracticeRoutes(browser,temporary,output)});
     for (const mobile of [false, true]) {
+      if(process.env.QA_ENSEMBLE_INPUT_ONLY)continue;
       if(process.env.QA_TABLET_ONLY)continue;
       if (!focused || process.env.QA_SECTION_DRILLS_ONLY) {
         const ctx = await newContext(mobile);
