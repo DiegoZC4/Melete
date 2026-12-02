@@ -30,3 +30,24 @@ test('wire order survives decimation; a narrow or lost input is never padded',()
   const initial=processor([1,8]);for(let i=0;i<94;i++)initial.node.process([channels.slice(0,1)]);
   assert.equal(initial.messages[0].badWidth,1);
 });
+test('a dropped packet leaves a timestamped gap in every raw lane and detection resumes',async()=>{
+  const messages=[];let finish;
+  const done=new Promise(resolve=>finish=resolve);
+  const self={postMessage:m=>{messages.push(m);if(m.done)finish();}};
+  const source=E.workerSource("const Pitchy={};","const MeleteVocalPitch={createDetector:()=>({})};",function(){return [220,1];});
+  vm.runInNewContext(source,{self,performance});
+  const readable=new ReadableStream({start(c){
+    for(const t of [0,80000,400000,480000,0,80000])c.enqueue({timestamp:t,numberOfFrames:960,sampleRate:12000,numberOfChannels:2,
+      copyTo:a=>a.fill(.1),close(){}});
+    c.close();
+  }});
+  self.onmessage({data:{readable,mapping:[2,1]}});await done;
+  const gap=messages.find(m=>m.gap);assert.deepEqual(Array.from(gap.gap),[160,400]);
+  assert.deepEqual(Array.from(gap.points),[null,null]);
+  assert.ok(messages.some(m=>m.t>=400&&m.points?.every(Number.isFinite)));
+  const reset=messages.find(m=>m.resetMs!=null);
+  assert.equal(reset.t,560);assert.equal(reset.resetMs,-560);
+  assert.ok(messages.some(m=>m.t>reset.t&&m.points?.every(Number.isFinite)));
+  const frames=messages.filter(m=>'t' in m);
+  assert.ok(frames.every((m,i)=>!i||m.t>=frames[i-1].t));
+});

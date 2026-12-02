@@ -142,7 +142,7 @@ window.MeleteEnsembleView = (() => {
         let timeout;const drained=await Promise.race([done.then(()=>true),new Promise(resolve=>{timeout=setTimeout(()=>resolve(false),1200);})]);clearTimeout(timeout);
         if(!drained){r.interrupted=true;r.reason ||= "Input stopped before the last audio block. Earlier contours were kept.";}
       }
-      clearTimeout(r.timeout);r.stream?.getTracks().forEach(t=>t.stop());
+      clearTimeout(r.timeout);clearTimeout(r.muteTimer);r.stream?.getTracks().forEach(t=>t.stop());
       for(const node of r.nodes)try{node.disconnect();}catch{}
       r.worker?.terminate();
       if (r.ctx && r.ctx.state!=="closed")await r.ctx.close().catch(()=>{});
@@ -155,7 +155,7 @@ window.MeleteEnsembleView = (() => {
       if(db)try{await refreshLibrary(current?.id);}catch{}
       mark(r.reason || (r.session?.frameCount ? "Contours saved on this device." : "No contours recorded."));
     }
-    function fail(r,message){if(r!==run || r.state==="stopping")return;r.reason=message;void stop(r,true);}
+    function fail(r,message){if(r!==run || r.state==="stopping")return;r.reason=message;mark(message);void stop(r,true);}
     async function start(){
       let needed;
       mapping=laneUI.map(r=>({input:Number(r.input.value),singer:r.singer.value.trim(),part:r.part.value}));
@@ -189,7 +189,11 @@ window.MeleteEnsembleView = (() => {
           if(settings.echoCancellation===true || settings.noiseSuppression===true || settings.autoGainControl===true)
             throw Error("This input is applying voice processing. Turn audio enhancements off or choose the raw interface input.");
           track.addEventListener("ended",()=>fail(r,"Interface disconnected. Available contours were kept."));
-          track.addEventListener("mute",()=>fail(r,"Interface stopped sending audio. Available contours were kept."));
+          track.addEventListener("mute",()=>{
+            clearTimeout(r.muteTimer);
+            r.muteTimer=setTimeout(()=>{if(track.muted)fail(r,"Interface stopped sending audio. Available contours were kept.");},2000);
+          });
+          track.addEventListener("unmute",()=>clearTimeout(r.muteTimer));
           // Blink's Web Audio MediaStream source can deliver stereo even for a
           // wider underlying track. Inspect the actual AudioData planes first.
           if(window.MediaStreamTrackProcessor)try{
@@ -219,6 +223,8 @@ window.MeleteEnsembleView = (() => {
           if(!r.session || !Array.isArray(d.points))return;
           if(d.seq!==r.sequence++){fail(r,"Pitch analysis lost a block. Available contours were kept.");return;}
           const row=[d.t,...d.points];frames.push(row);r.buffer.push(row);r.session.frameCount++;r.session.durationMs=d.endMs;
+          if(d.gap){(r.session.gaps ||= []).push(d.gap);mark("Input dropped audio. The gap was preserved on every contour.");}
+          if(d.resetMs!=null)(r.session.clockResets ||= []).push({atMs:d.t,shiftMs:d.resetMs});
           levels=d.levels;lastPoints=d.points;
           duplicateRun=d.duplicates.length ? duplicateRun+1 : 0;
           if(duplicateRun===24){const [a,b]=d.duplicates[0];mark("Inputs "+mapping[a].input+" and "+mapping[b].input+" are identical. Check the recorder’s USB routing.");}

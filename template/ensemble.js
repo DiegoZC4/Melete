@@ -84,13 +84,20 @@
   }
   function analyser(pitchy, vocal, live) {
     const size = 1024;
-    let lanes, seen = 0, rate, nextSequence = 0;
+    let lanes, seen = 0, contiguous = 0, floor = 0, rate, nextSequence = 0;
     return data => {
+      if(data.gapSeconds!=null){
+        const start=Math.round(seen*1000/rate);seen+=Math.round(data.gapSeconds*rate);
+        floor=Math.round(seen*1000/rate);contiguous=0;lanes=null;
+        self.postMessage({seq:nextSequence++,t:start,endMs:floor,...(data.resetMs!=null?{resetMs:data.resetMs}:{gap:[start,floor]}),
+          points:Array(data.count).fill(null),levels:Array(data.count).fill(-100),duplicates:[]});
+        return;
+      }
       if (!data.arrays) { if (data.rate) rate = data.rate; self.postMessage(data); return; }
       const block = data.arrays, count = block[0].length;
       if (!lanes) lanes = block.map(() => ({window:new Float32Array(size), previous:null,
         detector:vocal.createDetector(pitchy.PitchDetector,size)}));
-      seen += count;
+      seen += count;contiguous += count;
       const points=[], levels=[];
       for (let i=0; i<lanes.length; i++) {
         const lane = lanes[i], samples = block[i], win = lane.window;
@@ -99,7 +106,7 @@
         for (const x of samples) energy += x*x;
         const db = Math.round(10 * Math.log10(Math.max(1e-10,energy/count)));
         let cents=null;
-        if (seen >= size && db >= -62) {
+        if (contiguous >= size && db >= -62) {
           const [hz, clarity] = live.candidate(lane.detector,win,rate,lane.previous,55,1200);
           if (hz >= 55 && hz <= 1200 && clarity >= .85) cents = Math.round(100*(69+12*Math.log2(hz/440)));
         }
@@ -108,13 +115,13 @@
       const duplicates=[];
       for(let a=0; a<block.length; a++) for(let b=a+1; b<block.length; b++)
         if(levels[a]>-58 && levels[b]>-58 && block[a].every((x,k)=>x===block[b][k])) duplicates.push([a,b]);
-      self.postMessage({seq:nextSequence++, t:Math.max(0,Math.round((seen-size/2)*1000/rate)),
+      self.postMessage({seq:nextSequence++, t:Math.max(floor,Math.round((seen-size/2)*1000/rate)),
         endMs:Math.round(seen*1000/rate), points, levels, duplicates});
     };
   }
   function rawTrack(readable,mapping,post,packetizer) {
     const reader=readable.getReader(), required=Math.max(...mapping);
-    let stopping=false, packets, inputRate, narrow=0, expectedTime=null;
+    let stopping=false, packets, inputRate, narrow=0, expectedTime=null,lastArrival=0;
     void (async()=>{
       try{
         while(!stopping){
@@ -130,8 +137,19 @@
               post({width:frame.numberOfChannels,rate:packets.rate,inputRate});
             }
             if(frame.sampleRate!==inputRate)throw Error("Interface sample rate changed. Available contours were kept.");
-            if(expectedTime!=null && Math.abs(frame.timestamp-expectedTime)>100000)
-              throw Error("The interface clock skipped. Available contours were kept.");
+            const arrival=performance.now();
+            if(expectedTime!=null){
+              const delta=frame.timestamp-expectedTime;
+              // Some Chromium sources rebase timestamps after their first
+              // packets. PCM delivery stays ordered. Never rewind the take
+              // or synthesize hours of silence from a changed clock origin.
+              const reset=delta < -100000 || delta>Math.max(1000000,(arrival-lastArrival+250)*1000);
+              if(reset || delta>30000){
+                packets.flush();post({count:mapping.length,gapSeconds:reset?0:delta/1000000,
+                  ...(reset?{resetMs:Math.round(delta/1000)}:{})});
+              }
+            }
+            lastArrival=arrival;
             expectedTime=frame.timestamp+frame.numberOfFrames*1000000/inputRate;
             const planes=mapping.map(channel=>{
               const a=new Float32Array(frame.numberOfFrames);frame.copyTo(a,{planeIndex:channel-1,format:"f32-planar"});return a;

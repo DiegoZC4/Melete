@@ -74,41 +74,38 @@ async function checkEnsembleInput(newContext,origin){
     });
     await f.locator('[data-e=source]').selectOption('');
     await f.locator(target).click();
-    await f.locator('[data-e=status]').filter({hasText:/delivered [12] USB audio channels?/}).waitFor({timeout:12000});
+    await f.waitForFunction(()=>document.querySelector('#ensemblePanel').dataset.state==='idle'
+      && /delivered [12] USB audio channels?/.test(document.querySelector('[data-e=status]').textContent),null,{timeout:12000});
     assert.equal(await f.locator('[data-e=library] option').count(),2,'a rejected source created another session');
     assert.equal(await f.evaluate(()=>__ensembleConstraints.audio.channelCount.min),8);
     await f.evaluate(()=>__ensembleMockAC.close());
-    // Exercise the capture graph used by an actual interface, not just the
-    // demo. The generator supplies eight verified PCM planes; a Web Audio
-    // MediaStreamDestination can itself expose only stereo on Chromium.
+    // Eight oscillators enter a real discrete MediaStreamDestination. The
+    // audio rendering clock keeps going independently of the runner's JS
+    // timers. Blink's MediaStream *source* can downmix this track; its raw
+    // AudioData still contains eight independent channel planes.
     await f.evaluate(()=>{
       const media=MeleteMicrophoneCheck.mediaDevicesFor(window);
       Object.defineProperty(media,'getUserMedia',{configurable:true,value:async()=>{
-        const track=new MediaStreamTrackGenerator({kind:'audio'}),writer=track.writable.getWriter();
-        const tones=[76,72,69,65,62,57,52,48].map(n=>2*Math.PI*440*2**((n-69)/12)/48000);
-        let pos=0,writing=false;
-        window.__ensembleTimer=setInterval(async()=>{
-          if(writing||track.readyState==='ended')return;writing=true;
-          const pcm=new Float32Array(480*8);
-          tones.forEach((w,c)=>{for(let j=0;j<480;j++)pcm[c*480+j]=.14*Math.sin((pos+j)*w)+.03*Math.sin((pos+j)*2*w);});
-          const data=new AudioData({format:'f32-planar',sampleRate:48000,numberOfChannels:8,numberOfFrames:480,timestamp:pos/48000*1e6,data:pcm});
-          pos+=480;try{await writer.write(data);}catch{}finally{data.close();writing=false;}
-        },10);
-        window.__ensembleWriter=writer;
-        return new MediaStream([track]);
+        const ac=new AudioContext(),dest=new MediaStreamAudioDestinationNode(ac,
+          {channelCount:8,channelCountMode:'explicit',channelInterpretation:'discrete'}),merger=ac.createChannelMerger(8);
+        merger.connect(dest);
+        for(const [i,note] of [76,72,69,65,62,57,52,48].entries()){
+          const osc=ac.createOscillator(),amp=ac.createGain();amp.gain.value=.14;
+          osc.frequency.value=440*2**((note-69)/12);osc.connect(amp).connect(merger,0,i);osc.start();
+        }
+        window.__ensembleMockAC=ac;await ac.resume();return dest.stream;
       }});
     });
     await f.locator(target).click();
-    await f.waitForFunction(()=>document.querySelector('#ensemblePanel').dataset.state==='recording'
-      || /delivered|cannot supply|not supported/i.test(document.querySelector('[data-e=status]').textContent));
+    await f.waitForFunction(()=>document.querySelector('#ensemblePanel').dataset.state==='idle' ||
+      [...document.querySelectorAll('#ensemblePanel tbody tr')].map(r=>r.lastChild.textContent).join(',')==='C5,E5,A4,F4,D4,A3,E3,C3');
     assert.equal(await f.locator('#ensemblePanel').getAttribute('data-state'),'recording',await f.locator('[data-e=status]').textContent());
-    await f.waitForFunction(()=>[...document.querySelectorAll('#ensemblePanel tbody tr')].map(r=>r.lastChild.textContent).join(',')==='C5,E5,A4,F4,D4,A3,E3,C3');
     await f.locator(target).click();await f.locator('[data-e=status]').filter({hasText:'saved on this device'}).waitFor();
     const received=p.waitForEvent('download');await f.locator('[data-e=export]').click();
     const raw=JSON.parse(await fs.readFile(await (await received).path(),'utf8'));
     assert.equal(raw.capturePath,'track-planes');assert.equal(raw.demo,false);assert.equal(raw.channelsDelivered,8);
     assert.ok(raw.complete && raw.frames.some(row=>row.slice(1).every(Number.isFinite)));
-    await f.evaluate(async()=>{clearInterval(__ensembleTimer);await __ensembleWriter.close().catch(()=>{});});
+    await f.evaluate(()=>__ensembleMockAC.close());
     await p.goto(origin);assert.ok(await p.locator('#ensemblePanel').isHidden());
     return {...good,rawMediaTrackChannels:raw.channelsDelivered,rawCapturePath:raw.capturePath,rejectedNarrowInput:true};
   }finally{await context.close();}

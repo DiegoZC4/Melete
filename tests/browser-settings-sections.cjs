@@ -161,6 +161,9 @@ async function checkSettingsSections(frame, page, {mobile, output, label, probe 
   await toggleRecording(frame);
   await frame.waitForFunction(probe => window[probe].recording.state === 'off' && !document.querySelector('#takePanel.is-collapsed'), probe);
   assert.equal(await frame.locator('#takeMicrophone').isVisible(), true);
+  // The panel can already be expanded while the permission rejection is
+  // still in flight. Wait for the actual error before inspecting its text.
+  await frame.waitForFunction(probe=>/permission|allowed|denied|microphone/i.test(window[probe].recording.notice || ""),probe);
   assert.match((await snapshot()).notice, /permission|allowed|denied|microphone/i);
   return {defaultHeight, expandedHeight, independent: true, persisted: true, responsive: true,
     singleSingToggle: true, microphoneUntouchedByFolding: true, savedAudioPreserved: true, errorRevealed: true};
