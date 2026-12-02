@@ -198,6 +198,13 @@ async function checkPerformanceClock(browser,html,name,alignment,review) {
       bytes:Array.from(new Int16Array(await(await clockQA.store().wav(oldId)).arrayBuffer(),44))}),{key,oldId});
     assert.deepEqual(await retained(),{draft:true,bytes:[4000,2000]},'selected slot: '+JSON.parse(key).at(-1));
     const slot=JSON.parse(key).at(-1);
+    // This assertion is about where a voiced overdub is saved. Sing the
+    // selected part's actual first note, including on a reused input stream.
+    await page.evaluate(()=>{
+      const q=clockQA,note=q.s.notes.find(n=>n[0]===q.status().part);
+      window.qaInputHz=440*2**((note[3]-69)/12);
+      if(window.qaInputOscillator)window.qaInputOscillator.frequency.value=window.qaInputHz;
+    });
     await section(page,'practice');await page.locator('#pitchCapture').click();
     await page.waitForFunction(()=>clockQA.status().capture==='armed');
     await page.evaluate(()=>{const q=clockQA;if(q.e.hasLoop())document.getElementById('loopToggle').click();
@@ -218,7 +225,16 @@ async function checkPerformanceClock(browser,html,name,alignment,review) {
         hash:[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].join('.')};
     },slot);
     const recorded=await capture();assert.ok(recorded.pcm);assert.equal(recorded.clock,on.clock);
-    await page.waitForFunction(([key,id])=>clockQA.compUses(key,id),[key,recorded.id]);
+    try{await page.waitForFunction(([key,id])=>clockQA.compUses(key,id),[key,recorded.id]);}
+    catch(error){
+      const detail=await page.evaluate(async({key,id})=>{
+        const q=clockQA,st=q.store(),t=(await st.usage()).find(t=>t.id===id);
+        return {active:q.status(),slot:t?.trackSlot,complete:t?.complete,gap:t?.gap,frames:t?.frames,
+          tracked:t?.pitchScore?.trackedSeconds,referenceNotes:t?.pitchReference?.notes?.slice(0,3),
+          comp:(await st.comps(q.song())).find(c=>c.key===key)?.segments};
+      },{key,id:recorded.id});
+      throw Error("Saved punch did not enter the selected comp: "+JSON.stringify(detail),{cause:error});
+    }
     const playable=await page.evaluate(async key=>{const mix=await clockQA.prepareComp(key);
       return mix.blob.size>44 && mix.buffer.getChannelData(0).some(v=>v!==0);},key);
     assert.ok(playable,'the selected comp plays the newly recorded source');

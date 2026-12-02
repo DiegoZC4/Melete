@@ -29,7 +29,8 @@ function audioRig({synthetic,hz}) {
   if(synthetic && devices && devices.getUserMedia.name!=='syntheticMicrophone') {
     const syntheticMicrophone = async () => {
       const ctx=new AudioContext(), osc=ctx.createOscillator(), gain=ctx.createGain(), sink=ctx.createMediaStreamDestination();
-      osc.frequency.value=hz; gain.gain.value=.12; osc.connect(gain).connect(sink); osc.start(); await ctx.resume();
+      osc.frequency.value=window.qaInputHz || hz; window.qaInputOscillator=osc;
+      gain.gain.value=.12; osc.connect(gain).connect(sink); osc.start(); await ctx.resume();
       return sink.stream;
     };
     Object.defineProperty(devices,'getUserMedia',{value:syntheticMicrophone,configurable:true});
@@ -272,6 +273,14 @@ async function check(browser,engine,html,songs,viewport,songIndex) {
       mic:engine==='webkit'?'synthetic Web Audio':'browser fake capture',seconds:+(before.frames/before.rate).toFixed(2),
       persistedPCM:true,trackedSeconds:+before.trackedSeconds.toFixed(2),silentPeak:silent,replayPeak:+audible.toFixed(4),
       downloadBytes:pcm.length,checkedInputFailureRecovery:testBadInput}));
+    if(songIndex===0 && viewport.width===1440){
+      stage='eight mapped singers, real click after name edit, save and reopen';
+      const ensemblePage=await ctx.newPage();
+      const result=await require('./browser-ensemble-input.cjs').checkPage(ensemblePage,
+        origin+'/compat-player?song='+target.id+'&tracks=8');
+      console.log(JSON.stringify({engine,ensembleFrames:result.frames,ensembleChannels:result.parts.length}));
+      await ensemblePage.close();
+    }
   } catch(e) {
     const state=await frame?.evaluate(()=>({play:document.querySelector('#playPause')?.ariaLabel,
       mic:document.querySelector('#pitchCapture')?.outerHTML.slice(0,350),seek:document.querySelector('#seek')?.value,

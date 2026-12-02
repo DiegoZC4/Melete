@@ -45,9 +45,10 @@ window.MeleteEnsembleView = (() => {
     }
     function rememberEdit() {
       if(run) return;
-      if(current){current=null;frames=[];levels=[];lastPoints=[];library.value="";revision++;}
+      const leavingReview=!!current;
+      if(leavingReview){current=null;frames=[];levels=[];lastPoints=[];library.value="";revision++;}
       mapping=laneUI.map(row=>({input:Number(row.input.value),singer:row.singer.value.trim(),part:row.part.value}));
-      persistMap();updateUI();schedule();
+      persistMap();if(leavingReview){updateUI();schedule();}
     }
     const body=panel.querySelector("tbody");
     for(let i=0;i<count;i++){
@@ -65,7 +66,10 @@ window.MeleteEnsembleView = (() => {
     function updateUI() {
       const busy=!!run;
       panel.dataset.state=run?.state || "idle";
-      record.textContent=busy ? (run.state==="stopping" ? "Saving" : "Stop") : "Record";
+      // A name commits on blur, between pointerdown and click. Replacing
+      // the button's text node at that point cancels a real click in WebKit.
+      const label=busy ? (run.state==="stopping" ? "Saving" : "Stop") : "Record";
+      if(record.textContent!==label)record.textContent=label;
       record.disabled=!db || finding || run?.state==="stopping";
       source.disabled=library.disabled=$("find").disabled=busy || finding;
       for (const r of laneUI)r.input.disabled=r.part.disabled=r.singer.disabled=busy;

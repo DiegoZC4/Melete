@@ -2,6 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const target='[data-e=record]';
 async function view(page){
+  await page.waitForFunction(()=>!document.getElementById('loading') || document.getElementById('loading').hidden);
   await page.waitForFunction(()=>document.querySelector('#ensemblePanel:not([hidden])') ||
     [...document.querySelectorAll('iframe:not([inert])')].some(f=>f.contentDocument?.querySelector('#ensemblePanel:not([hidden])')));
   const frame=page.frames().find(f=>!f.parentFrame() && page.frames().length===1) ||
