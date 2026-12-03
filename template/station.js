@@ -7,7 +7,7 @@
   const PEOPLE_KEY = "melete:station:people:v1";
   const COLUMNS = ["singer", "voice_part", "stage", "song", "part", "layer", "speed_percent", "bars", "recordings",
     "segments", "filled_percent", "sung_seconds", "tracked_seconds", "tracked_percent", "tracked_of_passage_percent",
-    "mean_cents", "median_cents", "within_50_cents_percent", "created", "modified", "source_take_times"];
+    "mean_cents", "median_cents", "within_50_cents_percent", "created", "modified", "source_take_times","practice_backing"];
   const stageLabel = id => STAGES.find(([stage]) => stage === id)?.[1] || "";
   const stageRank = id => STAGES.findIndex(([stage]) => stage === id);
   const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -172,6 +172,11 @@
 
   const number = (value, digits = 3) => Number.isFinite(value) ? value.toFixed(digits) : "";
   const stamp = value => Number.isFinite(value) ? new Date(value).toISOString() : "";
+  function backingLabel(b) {
+    if(!b?.label)return '';
+    const side=Number.isFinite(b.balance)?(b.balance===0?'center':Math.abs(b.balance)+(b.balance<0?'% L':'% R')):'';
+    return [b.label,b.guide?'with MIDI':'',side].filter(Boolean).join(' / ');
+  }
   function summary({song, state, part, bars, score, dates, sources, singer=state.descriptor.station}) {
     const {station, reference, layerNumber} = state.descriptor;
     const metrics = (root.MeleteTakeControls || require("./take_controls.js")).metricValues(score);
@@ -184,6 +189,7 @@
       // Tracked (%) is of the whole part, so a short passage always reads low.
       tracked_of_passage_percent: number(sung > 0 ? Math.min(100, score.trackedSeconds / sung * 100) : null),
       mean_cents: number(metrics.mean), median_cents: number(metrics.median),
+      practice_backing:[...new Set((state.segments || []).map(s=>backingLabel(sources?.get(s.takeId)?.backing)).filter(Boolean))].join(' | '),
       within_50_cents_percent: number(metrics.within), created: stamp(dates.createdAt), modified: stamp(dates.updatedAt),
       source_take_times:[...new Set(state.segments?.map(s=>s.takeId))].map(id=>sources?.get(id))
         .filter(t=>Number.isFinite(t?.createdAt)).map(t=>"Take "+t.number+" "+new Date(t.createdAt).toISOString()).join(" | ")};
@@ -405,13 +411,13 @@
       sync();
     }
     // One-way: named data or one visit with the parameter keeps the column on.
-    function render({singers, named, disabled, reviewing = null}) {
+    function render({singers, named, disabled, reviewing = null, compareBackings=false}) {
       if (!columnOn && (enabled || named || read(COLUMN_KEY) === "true")) {
         columnOn = true;
         write(COLUMN_KEY, "true");
       }
       known = singers;
-      byId("stationExport").hidden = !columnOn; picker.hidden = !enabled && !privateDirectory;
+      byId("stationExport").hidden = !columnOn && !compareBackings; picker.hidden = !enabled && !privateDirectory;
       if(!enabled){reviewPerson=reviewing ? clean(reviewing) : null;sync();}
       input.disabled = disabled;
       return columnOn;
@@ -443,7 +449,7 @@
       current: () => enabled && singer ? {...singer, stage} : null,
       descriptor: base => enabled && singer ? descriptor(base, singer, stage) : null};
   }
-  const api = {STAGES, COLUMNS, stageLabel, requested, singerId, clean, merge, partCode, songRoster, guideChannel, guideMix, untouchedFirstPreset, followsOldDefault, search, directorySinger, descriptor, recordingPlan, sortName, trackSinger, playbackSingerId, sourceSinger, advanceMs, archived, archiveReceipt, takeLogCsv, summary, csv, create};
+  const api = {STAGES, COLUMNS, stageLabel, requested, singerId, clean, merge, partCode, songRoster, guideChannel, guideMix, untouchedFirstPreset, followsOldDefault, search, directorySinger, descriptor, recordingPlan, sortName, trackSinger, playbackSingerId, sourceSinger, advanceMs, archived, archiveReceipt, takeLogCsv, backingLabel, summary, csv, create};
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.MeleteStation = api;
 })(globalThis);

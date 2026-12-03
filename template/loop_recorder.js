@@ -6,10 +6,10 @@
 })(globalThis, getPitch => {
   "use strict";
 
-  const MAX_LOOP_SECONDS = 300;
+  const STALE_CHECKPOINT_SECONDS = 300;
   function scoreableCheckpoint(record, now = Date.now()) {
     return !record.finalized && record.frames > 0 && Number.isFinite(record.updatedAt)
-      && now - record.updatedAt >= MAX_LOOP_SECONDS * 1000;
+      && now - record.updatedAt >= STALE_CHECKPOINT_SECONDS * 1000;
   }
   function silentCandidate(record) {
     return !getPitch().ungraded(record.pitchReference) && record.finalized && !record.publication && !record.favorite && !record.deleteAfter
@@ -304,7 +304,7 @@
 
   class TakeBuffer {
     constructor(sampleRate, seconds) {
-      if (!Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_LOOP_SECONDS
+      if (!Number.isFinite(seconds) || seconds <= 0 || seconds > getPitch().MAX_TAKE_SECONDS
         || !Number.isFinite(sampleRate) || sampleRate <= 0) throw new Error("Invalid recording length");
       this.sampleRate = sampleRate;
       this.passFrames = Math.ceil(sampleRate * seconds);
@@ -1514,5 +1514,6 @@
   return {TakeBuffer, TakeStore, TakeJournal, wavBytes, PcmCapture, CountIn, countInPlan, finishCapture,
     recordingEntrance, auditionEntrances, takeBytes, takeFilename, takeArchive, takePlaybackWindow, takePlaybackGain, DELETE_UNDO_MS,
     recordingDay, recordingDays, compSnapshot, recordCompEdit, historySources, trimCompHistories,
-    COMP_HISTORY_LIMIT, COMP_HISTORY_BYTES, MAX_LOOP_SECONDS, scoreableCheckpoint, silentCandidate, WORKLET_SOURCE};
+    COMP_HISTORY_LIMIT, COMP_HISTORY_BYTES, get MAX_LOOP_SECONDS(){return getPitch().MAX_TAKE_SECONDS;},
+    STALE_CHECKPOINT_SECONDS, scoreableCheckpoint, silentCandidate, WORKLET_SOURCE};
 });

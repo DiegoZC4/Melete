@@ -2,6 +2,23 @@
 ((root) => {
   "use strict";
   const TAIL = 1.4;
+  // Balance a recorded stereo pair without feeding one microphone into the other ear.
+  function stereoBalance(context,input,output,initial) {
+    const split=context.createChannelSplitter(2),merge=context.createChannelMerger(2);
+    const gains=[context.createGain(),context.createGain()];
+    input.connect(split);merge.connect(output);
+    gains.forEach((g,c)=>{split.connect(g,c);g.connect(merge,0,c);});
+    function set(value,immediate=false) {
+      const p=Math.max(-1,Math.min(1,value));
+      [Math.max(0,p),Math.max(0,-p)].forEach((cut,c)=>{
+        const gain=cut===1?0:Math.cos(cut*Math.PI/2);
+        if(immediate)gains[c].gain.value=gain;
+        else gains[c].gain.setTargetAtTime(gain,context.currentTime,.015);
+      });
+    }
+    set(initial,true);
+    return {set,disconnect(){split.disconnect();gains.forEach(g=>g.disconnect());merge.disconnect();}};
+  }
   function bus(context, destination, percent = 0, volume = 100) {
     const input = context.createGain(), dry = context.createGain(), wet = context.createGain(), output = context.createGain();
     let normalization = 1, master = volume / 100;
@@ -51,7 +68,8 @@
         gate.gain.linearRampToValueAtTime(gain, start + Math.min(.003, (end-start)/2));
         gate.gain.setValueAtTime(gain, Math.max(start, end-.003));
         gate.gain.linearRampToValueAtTime(0, end);
-        if (Number.isFinite(layer.pan)) {
+        if (layer.stereoBalance) stereoBalance(context,gate,graph.input,layer.pan || 0);
+        else if (Number.isFinite(layer.pan)) {
           const pan = context.createStereoPanner(); pan.pan.value = Math.max(-1, Math.min(1, layer.pan));
           gate.connect(pan).connect(graph.input);
         } else gate.connect(graph.input);
@@ -113,5 +131,5 @@
     for(let i=0;i<frames;i++)for(let c=0;c<count;c++)view.setInt16(44+(i*count+c)*2,Math.round(channels[c][i+offset]*gain*32767),true);
     return {blob:new Blob([data],{type:"audio/wav"}), gain, seconds:frames/buffer.sampleRate};
   }
-  root.MeleteTakeMix = {bus, prepare, render, renderAudio, encode};
+  root.MeleteTakeMix = {bus, stereoBalance, prepare, render, renderAudio, encode};
 })(globalThis);

@@ -903,6 +903,7 @@ def load_config(path: Path | None) -> dict[str, Any]:
             if metadata.get('audioSha256') and sha256(raw)!=metadata['audioSha256']:
                 raise BuildError('Reference MP3 does not match its alignment sidecar')
             value['referenceAudio'] = {**metadata, 'label': reference.get('label', 'Choir reference recording'),
+                **({'name': reference['name']} if reference.get('name') else {}),
                 'mime':'audio/mpeg', 'data':base64.b64encode(raw).decode('ascii')}
     return value
 

@@ -56,7 +56,7 @@
   let selected = -1, frame = null, settingsOpen = null, saving = false;
   let reviewSinger = null, recordingSession = null;
   const presetKeys = ["view", "myVol", "otherVol", "myPan", "otherPan", "layout", "width"];
-  const passageKeys = ["part", "div", "loop", ...presetKeys];
+  const passageKeys = ["part", "div", "loop", "backing", ...presetKeys];
   const songMixReceipts = new Map();
   const fieldName = k => passageKeys.find(key=>key.toLowerCase()===k.toLowerCase()) || k.toLowerCase();
   let addressFields = {}, pendingLink = null, lastAddress;

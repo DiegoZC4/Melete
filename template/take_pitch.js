@@ -7,6 +7,7 @@
   "use strict";
   // References stay immutable. Bump only analysis when detector behavior changes.
   const VERSION = 1;
+  const MAX_TAKE_SECONDS = 600;
   const UNGRADED_VERSION = "ungraded-audio-v1";
   const ANALYSIS_VERSION = 2;
   const SCORING_VERSION = 10;
@@ -411,7 +412,7 @@
 
   function analyse(pcm, sampleRate, ref, PitchDetector, {includeFrames = false} = {}) {
     if (!validReference(ref) || !Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 192000
-      || !(pcm instanceof Int16Array) || pcm.length > sampleRate * 300 + 1) {
+      || !(pcm instanceof Int16Array) || pcm.length > sampleRate * MAX_TAKE_SECONDS + 1) {
       throw new Error("Invalid recording for pitch assessment");
     }
     const size = 4096, hop = Math.max(1, Math.round(sampleRate / 100));
@@ -448,7 +449,7 @@
     const {sampleRate, pitchReference: ref} = take;
     const hop = Math.max(1, Math.round(sampleRate / 100));
     if (!validReference(ref) || !Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 192000
-      || !Number.isInteger(take.frames) || take.frames <= 0 || take.frames > sampleRate * 300 + 1
+      || !Number.isInteger(take.frames) || take.frames <= 0 || take.frames > sampleRate * MAX_TAKE_SECONDS + 1
       || frames.length !== Math.ceil(take.frames / hop)) throw new Error("Invalid take contour");
     const pitches = new Float64Array(frames.length);
     frames.forEach((frame, index) => {
@@ -471,7 +472,8 @@
   function packLiveContour(frames, take) {
     const pitches = new Float64Array(frames.length * 3), ref = take.pitchReference;
     if (!validReference(ref) || !Number.isInteger(take.frames) || take.frames <= 0
-      || !(take.sampleRate >= 8000 && take.sampleRate <= 192000)) throw new Error("Invalid live contour");
+      || !(take.sampleRate >= 8000 && take.sampleRate <= 192000)
+      || take.frames>take.sampleRate*MAX_TAKE_SECONDS+1) throw new Error("Invalid live contour");
     let end = -ref.latency;
     frames.forEach((f, i) => {
       if (!Number.isFinite(f.start) || !Number.isFinite(f.end) || f.start < end - 1e-8 || f.end <= f.start
@@ -489,7 +491,7 @@
       || !validReference(ref) || saved.reference !== JSON.stringify(ref)
       || !Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 192000
       || saved.sampleRate !== sampleRate || !Number.isInteger(take.frames) || take.frames <= 0
-      || take.frames > sampleRate * 300 + 1 || saved.audioFrames !== take.frames
+      || take.frames > sampleRate * MAX_TAKE_SECONDS + 1 || saved.audioFrames !== take.frames
       || !(saved.pitches instanceof Float64Array)) return null;
     if (saved.version === 2) {
       if (saved.pitches.length % 3) return null;
@@ -761,7 +763,7 @@
       };`;
   }
 
-  return {VERSION, UNGRADED_VERSION, repairUngraded, ANALYSIS_VERSION, SCORING_VERSION, REST_POLICY_VERSION, TIME_EPSILON, nonzeroNotes, mergeRanges, subtractRanges, containsTime,
+  return {VERSION, MAX_TAKE_SECONDS, UNGRADED_VERSION, repairUngraded, ANALYSIS_VERSION, SCORING_VERSION, REST_POLICY_VERSION, TIME_EPSILON, nonzeroNotes, mergeRanges, subtractRanges, containsTime,
     restPolicyValid, trimReference, cleanRestFrames, playbackRestReference, restStats, restLabel,
     octaveError, connects, errorDistribution, DISTRIBUTION_LIMIT, currentScore, BEST_COVERAGE_WINDOW, DOMINANCE_CENTS_MARGIN, DOMINANCE_COVERAGE_MARGIN,
     reference, validReference, ungraded, validScore, hasMedian, hasPitchBand, scoreFrames, reviewTimeline, analyse, packContour, packLiveContour, readContour,

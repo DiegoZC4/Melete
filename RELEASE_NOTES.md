@@ -1,3 +1,12 @@
+# Rehearsal backing (2026-12-03)
+
+- Ref lists each human recording once. Select a source without changing any
+  Hear buttons; the last Hear cell mixes the recording, each other cell its MIDI
+  part. A muted rehearsal keeps the same score, click and Pitchbar timing.
+- Each stereo mix has its own verified audio hash and performance clock. New
+  takes log the backing and balance for comparison; existing takes retain their
+  original clock. Optional rehearsal audio is not embedded in portable exports.
+
 # Ensemble microphone inputs (2026-12-02)
 
 - Optional `?tracks=2` through `?tracks=12`: map discrete interface inputs

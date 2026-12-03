@@ -364,7 +364,8 @@
       cell.textContent = empty && (state.track || preparingTake) ? "New" : String(number ?? "\u2014");
       const passes = [...new Set([...(state.processed || []), ...ids])].map(id => sources.get(id))
         .filter(t => t?.number && t.frames > 0).sort((a,b) => b.createdAt-a.createdAt || b.number-a.number);
-      cell.title = passes.map(t => `Take ${t.number} · ${new Date(t.createdAt).toLocaleString()}${ids.includes(t.id) ? " · in comp" : ""}`).join("\n");
+      cell.title = passes.map(t => [`Take ${t.number}`,new Date(t.createdAt).toLocaleString(),stations.backingLabel(t.backing),
+        ids.includes(t.id)?"in comp":""].filter(Boolean).join(" · ")).join("\n");
       const singer = row.querySelector(".take-singer");
       singer.textContent = performer?.name || "\u2014";
       singer.title = performer ? [performer.name, performer.voice].filter(Boolean).join(", ") : "";
@@ -482,7 +483,7 @@
         button.title = `${button.getAttribute("aria-label")} (${shortcut}); ${entries.length} edit${entries.length === 1 ? "" : "s"}. Up to 20 edits, 128 MiB of extra history audio across songs.`;
       }
       const singers=saved.flatMap(s=>stations.trackSinger(s,tracks.get(s.key)?.sources) || []);
-      byId("compView").classList.toggle("has-singers", station.render({disabled: busy || recording,
+      byId("compView").classList.toggle("has-singers", station.render({disabled: busy || recording,compareBackings:adapter.compareBackings?.(),
         named: singers.length>0, singers, reviewing:captureReviewSinger()}) || shared.length>0 || sourceRows.some(item=>item.record.singer));
       byId("stationExport").disabled = busy || recording;
       byId('stationTakeLog').hidden = !station.enabled;
@@ -1099,15 +1100,17 @@
       if (busy || recording) return;
       busy = true; render();
       try {
-        const takes = adapter.takes(), song = adapter.song();
+        const takes = adapter.exportSources?.() || adapter.takes(), song = adapter.song();
         const comps = (await adapter.store.comps(song)).filter(s => s.segments.length);
         const sourceTracks=new Map(comps.map(state=>[state.key,{state,sources:new Map(takes
           .filter(t=>state.segments.some(s=>s.takeId===t.id) || model.eligible(t,state.descriptor)).map(t=>[t.id,t]))}]));
         const grouped=model.singerTracks(sourceTracks,t=>stations.trackSinger(t.state,t.sources),null,dayOf);
         const rows = [...grouped.views.values()].map(({state,sources}) => {
-          const {part, line = null, rate} = state.descriptor.reference;
+          const {part, line = null, rate, scoreClock} = state.descriptor.reference;
+          const tick=seconds=>adapter.tickOnClock?adapter.tickOnClock(seconds,scoreClock):adapter.tick(seconds);
           const bars = pitch.mergeRanges(state.segments.map(s => [s.from, s.to]))
-            .map(([from, to]) => `${adapter.address(adapter.tick(Math.max(0, from) * rate))}-${adapter.address(adapter.tick(to * rate))}`).join("; ");
+            .map(([from,to])=>[tick(Math.max(0,from)*rate),tick(to*rate)]).filter(pair=>pair.every(Number.isFinite))
+            .map(([from,to])=>`${adapter.address(from)}-${adapter.address(to)}`).join("; ");
           let score = null;
           try { score = model.stats(state, sources); } catch {}
           const singer=stations.trackSinger(state,sources);

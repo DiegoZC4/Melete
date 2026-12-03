@@ -3721,6 +3721,14 @@
   }
   function clearEditedLinkFields() {
     const stale = [];
+    if ("backing" in linkedPracticeState && linkedPracticeState.backing !== referencePlayer?.choice) {
+      delete linkedPracticeState.backing;
+      stale.push("backing");
+      if (mixHost()===window) try {
+        const url=new URL(location.href);url.searchParams.delete("backing");
+        history.replaceState(history.state,"",url.href);
+      } catch {}
+    }
     if ("part" in linkedPracticeState && linkedPracticeState.part !== practiceMixerIndex()) {
       delete linkedPracticeState.part;
       stale.push("part", "div");
@@ -3748,11 +3756,13 @@
     const shared = openMixLink(detail);
     const part = shared ? detail.part!==undefined : applyPartLink({ part: field(detail.part), div: field(detail.div) });
     const loop = applyLoopLink(field(detail.loop));
+    const backing=referencePlayer?.choose(field(detail.backing));
     // A shared passage remains copyable until edited. Clearing a loop or
     // undoing a part choice must not resurrect it the next time the page loads.
-    if (part || loop || view) linkedPracticeState = {
+    if (part || loop || view || backing) linkedPracticeState = {
       ...(part ? {part: practiceMixerIndex()} : {}), ...(loop ? {loop: linkedLoopState()} : {}),
       ...(view ? {view} : {}),
+      ...(backing ? {backing:referencePlayer.choice} : {}),
     };
     if (detail.loop !== undefined && !loop) document.dispatchEvent(new CustomEvent("melete:link-edited", {detail:["loop"]}));
   });
@@ -6527,7 +6537,9 @@
       if (layers.has(review.id)) return;
       review.gain = this.context.createGain();
       review.gain.gain.value = review.reference ? (review.playbackGain ?? 1) : (review.loudness?.gain || 0);
-      if (review.reference) {
+      if (review.reference && review.stereoBalance) {
+        review.balance=window.MeleteTakeMix.stereoBalance(this.context,review.gain,this.master,review.pan || 0);
+      } else if (review.reference) {
         review.panner = this.context.createStereoPanner();
         review.panner.pan.value = review.pan || 0;
         review.gain.connect(review.panner).connect(this.master);
@@ -6594,6 +6606,7 @@
       review.mediaSource.disconnect();
       review.gain.disconnect();
       review.panner?.disconnect();
+      review.balance?.disconnect();
       review.audio.removeAttribute("src");
       review.audio.load();
       URL.revokeObjectURL(review.url);
@@ -9664,6 +9677,10 @@
       },
       audition: () => Boolean(config.audition?.enabled), playback: singerPlayback,
       address: takeBoundaryLabel, tick: seconds => engine.tickAtSeconds(seconds),
+      tickOnClock:(seconds,id)=>{const segments=id?referencePlayer?.clockFor(id)?.segments:engine.writtenSegments;
+        return segments?engine.tickAtSeconds(seconds,segments):null;},
+      exportSources:()=>[...takeLibrary.values()].filter(t=>!t.deleteAfter).map(timedTake),
+      compareBackings:()=>Boolean(referencePlayer?.hasAlternatives),
       cloudConfig: config.cloud || {}, toast: showToast, selected: () => takePreviewId,
       active: () => pitchCapturePageActive,
       revealReview: () => {hidePartChooser();setSettingsSection('takes',true,{persist:false});},
@@ -9879,7 +9896,7 @@
     for (const take of takeLibrary.values()) {
       if (take.deleteAfter) deadlines.push(take.deleteAfter);
       else if (!take.finalized && take.frames && !take.pitchScore && Number.isFinite(take.updatedAt)) {
-        const at = take.updatedAt + window.MeleteRecording.MAX_LOOP_SECONDS * 1000;
+        const at = take.updatedAt + window.MeleteRecording.STALE_CHECKPOINT_SECONDS * 1000;
         if (at > now) deadlines.push(at);
       }
     }
@@ -10658,7 +10675,7 @@
     syncMicSelectorLock();
     elements.checkMicrophone.disabled = !ready;
     let status = takeNotice || (spec ? `${spec.label} · ${formatTime(spec.seconds * 1000)}${spec.mode === "loop" ? " per pass" : ""}` : "Move playhead to record");
-    if (maximumSeconds > window.MeleteRecording.MAX_LOOP_SECONDS) status = "Choose a loop of 5 minutes or less";
+    if (maximumSeconds > window.MeleteRecording.MAX_LOOP_SECONDS) status = `Choose a passage of ${window.MeleteRecording.MAX_LOOP_SECONDS/60} minutes or less`;
     if (takeState === "requesting") status = "Preparing recording...";
     if (takeState === "counting") status = `Recording count-in · ${spec?.initial?.label || spec?.label || ""}`;
     if (takeState === "armed") status = "Starting loop...";
@@ -10669,12 +10686,11 @@
     elements.takePanel.classList.toggle("has-notice", Boolean(takeNotice && /failed|full|unavailable|interrupted|disconnected|could not/i.test(takeNotice)));
     const libraryRecords = [...takeLibrary.values()];
     const otherClock = document.getElementById("otherClockTakes");
-    const refClock = config.referenceAudio?.performanceMap?.id;
-    otherClock.hidden = !refClock || !takeLibraryReady ||
-      !libraryRecords.some(t=>t.finalized && t.frames && !t.deleteAfter &&
-        (t.pitchReference?.scoreClock ?? null)===(engine?.performanceId ? null : refClock));
+    const nextClock = takeLibraryReady && referencePlayer?.otherClock(engine?.performanceId??null,
+      new Set(libraryRecords.filter(t=>t.finalized && t.frames && !t.deleteAfter).map(t=>t.pitchReference?.scoreClock??null)));
+    otherClock.hidden = !nextClock;
     if (!otherClock.hidden) {
-      otherClock.textContent = engine?.performanceId ? "Show MIDI-timed takes (Ref off)" : "Show reference-timed takes (Ref on)";
+      otherClock.textContent=nextClock.label;otherClock.dataset.backing=nextClock.value;
       otherClock.disabled = active || Boolean(preparingCapture);
     }
     const bytes = window.MeleteRecording.takeBytes(libraryRecords);
@@ -10863,6 +10879,14 @@
 
   async function startTakeRecording({joinOnly=false}={}) {
     if (stationReview || takeState !== "off" || !wantsPitchCapture() || !pitchCapturePageActive || document.hidden || (joinOnly && !engine.playing)) return;
+    const loading=engine.pendingReference?.();
+    if(loading){
+      const transport=engine.transportRequest,source=referencePlayer.state.source;
+      await loading;
+      if(transport===engine.transportRequest && referencePlayer.state.enabled && referencePlayer.state.source===source)
+        return startTakeRecording({joinOnly});
+      return;
+    }
     if (compPanel?.pendingDraft || compPanel?.prepareStation) {
       if(preparingCapture) return;
       const pending=preparingCapture={}, transport=engine.transportRequest;
@@ -10885,7 +10909,7 @@
     }
     let spec = recordingLoopSpec();
     if (!spec || Math.max(spec.seconds, spec.initial?.seconds || 0) > window.MeleteRecording.MAX_LOOP_SECONDS) {
-      showToast("Choose a passage of 5 minutes or less to record.", "error"); renderTakePanel(); return;
+      showToast(`Choose a passage of ${window.MeleteRecording.MAX_LOOP_SECONDS/60} minutes or less to record.`, "error"); renderTakePanel(); return;
     }
     if (!pitchCaptureSupported()) { showToast("Microphone recording is unavailable here", "error"); return; }
     // Freeze the visible scale during overdub. Hidden or pending bars may still
@@ -10956,6 +10980,7 @@
       if (chain) spec.captureChain = chain.id;
       if (generation !== takeRequestGeneration) return;
       spec.captureProfile = window.MeleteMicrophoneCheck.verifyRawInput(pitchCaptureStream);
+      spec.backing=referencePlayer?.backing || {label:'MIDI'};
       if (engine.native) spec.captureProfile.backend = "WASAPI exclusive";
       spec.pitchReference = takePitchReference(spec,part,line);
       if (spec.initial) spec.initial.pitchReference = takePitchReference({...spec, ...spec.initial},part,line);
@@ -12081,7 +12106,7 @@
       hidePartChooser();
     }
   });
-  document.getElementById("otherClockTakes").addEventListener("click", () => elements.mixer.querySelector(".reference-hear")?.click());
+  document.getElementById("otherClockTakes").addEventListener("click", event => referencePlayer?.choose(event.currentTarget.dataset.backing));
   elements.flowToggle.addEventListener("click", () => setFlow(flow === "wrap" ? "continuous" : "wrap"));
   elements.flowToggle.addEventListener("keydown", (event) => {
     let next = null;
@@ -12906,10 +12931,18 @@
       }
       pitchBarUnitTicks = shortestPitchBarNoteTicks(fullScoreXml, sequence);
       parts = normalizeParts(sequence.parts);
-      if (config.referenceAudio) referencePlayer = window.MeleteReferenceAudio.create(config.referenceAudio, sequence,
-        {engine:()=>engine, changed:savePreferences, error:message=>showToast(message,'error'),
-          clockLocked:()=>takeState!=="off" || preparingCapture,
-          drag:createDragNumber, pan:createPanRing});
+      if (config.referenceAudio) {
+        let alternatives=[];
+        if(config.rehearsalBackingCatalog){
+          try {alternatives=await window.MeleteReferenceAudio.readCatalog(config.rehearsalBackingCatalog,sequence,document.baseURI);}
+          catch(error){console.warn('Rehearsal backing unavailable:',error.message);}
+        }
+        referencePlayer = window.MeleteReferenceAudio.create(config.referenceAudio, sequence,
+          {engine:()=>engine, changed:savePreferences, error:message=>showToast(message,'error'),
+            hasMidi:()=>Array.from(audibleTracks).some(i=>trackVolumes[i]>0),
+            clockLocked:()=>takeState!=="off" || preparingCapture,
+            drag:createDragNumber, pan:createPanRing},alternatives);
+      }
       prepareSelectiveLyrics();
       if (!parts.length) throw new Error("No score parts were found");
       configurePitchGuides(fullScoreXml);
@@ -12965,6 +12998,7 @@
       }
       const ownLinkNamesPart = ownPartLink.part !== undefined || ownPartLink.div !== undefined;
       const ownMix=Object.fromEntries(new URLSearchParams(window.location.search));
+      if(referencePlayer?.choose(ownMix.backing))linkedPracticeState={...linkedPracticeState,backing:referencePlayer.choice};
       const ownView=applyLinkedView(ownMix.view);
       if(ownView)linkedPracticeState={...linkedPracticeState,view:ownView};
       const mixArrival=openMixLink({...ownMix,...ownPartLink});

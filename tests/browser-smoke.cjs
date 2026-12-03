@@ -118,9 +118,11 @@ async function main() {
     if ((!focused || process.env.QA_SINGER_REVIEW_ONLY) && fsSync.existsSync(path.join(__dirname,'browser-singer-review.cjs')))
       results.push({singerReview:await require('./browser-singer-review.cjs').checkSingerCollections(browser,temporary,output)});
     if (!focused || process.env.QA_REFERENCE_ONLY) results.push({referenceMix:await checkReferenceMix(browser,temporary,output)});
+    if (!focused || process.env.QA_BACKING_ONLY) results.push({rehearsalBacking:await require('./browser-rehearsal-backing.cjs').checkRehearsalBacking(browser,temporary)});
     if (!focused || process.env.QA_REFERENCE_ONLY) results.push({referenceCache:await require('./browser-hosted-references.cjs').checkHostedReferences(browser,temporary)});
     if (!focused || process.env.QA_ROUTES_ONLY) results.push({practiceRoutes:await checkPracticeRoutes(browser,temporary,output)});
     for (const mobile of [false, true]) {
+      if(process.env.QA_BACKING_ONLY)continue;
       if(process.env.QA_ENSEMBLE_INPUT_ONLY)continue;
       if(process.env.QA_TABLET_ONLY)continue;
       if (!focused || process.env.QA_SECTION_DRILLS_ONLY) {

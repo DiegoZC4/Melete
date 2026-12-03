@@ -93,10 +93,38 @@ timing between primary handles. A reviewed editor export can be installed with
 explicitly pinned become additional anchors. A printed rest after the final
 vocal release elapses in silence. Set
 `"referenceAudio": {"path": "performance.mp3"}` in the song's config and rebuild.
-With **Ref** on, MIDI, click and cursor follow the unwarped recording; Ref off
-uses the written score. Practice speed scales the chosen timeline. Takes
+With the original performance selected and **Ref** on, MIDI, click and cursor
+follow the unwarped recording; muting that original uses the written tempo.
+Practice speed scales the chosen timeline. Takes
 recorded on one timeline are reviewed and comped on that same timeline.
 Legacy pre-aligned MP3s with no performance map keep their written timing.
+
+For a hosted player with aligned rehearsal mixes, set `rehearsalBackingCatalog`
+to `{"url":"rehearsal/backings.json","origins":["https://your-choir.example"]}`.
+The **Ref** dropdown then lists each human recording once. Set the optional
+`referenceAudio.name` to credit the original ensemble. Choosing a recording
+does not change any Hear button, volume, or pan. Each voicepart's **Hear**
+cell controls its MIDI; the last **Hear** cell controls just the recording.
+A selected rehearsal keeps its tempo for MIDI, the click, the Pitchbar and
+scoring even with the recording muted. To use written tempo, select the
+original and mute Ref. Rehearsal Pan is channel balance, with no crossfeed at
+either extreme. The microphone is still scored against the written notes.
+Hover a take number or export the statistics CSV to see its backing.
+Link directly with `?song=your-song&backing=your-mix-key` or
+`backing=clock:your-mix-key` for tempo-matched MIDI. Changing the backing in
+the player drops the old link selection; switching songs does not carry it over.
+
+The same-origin catalog has `version:1`, `timing` (same fields as the
+original reference), and `sources`. Each entry has a stable `key`, a display
+`label`, an optional `formation` to distinguish performances on one date
+(and an optional shorter `formationLabel` for the menu),
+a relative stereo MP3 `file`, `audioSha256`, `audioSeconds`,
+`audioOffset` (first downbeat in the file), `seconds` (length of the score
+on this clock), and the usual `performanceMap` with a distinct ID. Its points
+start at [0,0], relative to the downbeat. The loader verifies the score timing
+and audio identity before playback. The origin list is a deployment switch,
+not access control: serve private catalogs and recordings only from an
+appropriately protected host. They are not bundled into portable downloads.
 
 Open the existing Home Screen icon once while online. The app verifies its copy
 silently, including all songs and embedded score assets. For confirmation, use

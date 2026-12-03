@@ -77,7 +77,10 @@ async function checkReferenceMix(browser,temporary,output) {
         AudioContext.prototype.decodeAudioData=async function(...args){await gesture;return decode.apply(this,args);};
       });
       await page.reload();await page.waitForSelector('#playPause:not(:disabled)');
-      assert.deepEqual(await savedReference(),after.reference,'saved Ref mix survives reload');
+      assert.deepEqual(await savedReference(),after.reference,'saved Ref mix survives reload: '+JSON.stringify(await page.evaluate(()=>({
+        href:location.href,storage:Object.keys(localStorage).filter(k=>k.includes('preferences')),live:__refQA.state.reference,
+        hear:document.querySelector('.reference-hear')?.getAttribute('aria-pressed'), err:document.querySelector('#scoreLoading')?.textContent
+      }))));
       assert.deepEqual(await page.evaluate(()=>__refQA.state.reference),after.reference,'loaded Ref mix survives reload');
       assert.equal(await hear.getAttribute('aria-pressed'),'true');
       assert.equal(await page.locator('.reference-volume').getAttribute('data-value'),volume);
