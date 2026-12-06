@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 async function checkKeySignaturePreview(page, {mobile=false,index=0,signCount,requireScroll=false}={}) {
   const signature=page.locator('#score .melete-key-signature-hit').nth(index);
   await signature.waitFor({state:'attached'});
+  await page.evaluate(()=>document.fonts.ready);
   await signature.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest'}));
   const probes=await signature.evaluate(el=>{
     const b=el.getBoundingClientRect(), y=b.top+b.height*.55;
@@ -57,7 +58,7 @@ async function checkKeySignaturePreview(page, {mobile=false,index=0,signCount,re
     for(const p of probes.points){
       if(mobile)await touch('touchStart',p);
       else{await move(p);assert.equal(await page.locator('#score .hover-notehead').count(),0);await page.mouse.down();}
-      assert.equal(await held(),0,'the signature is not a note');
+      assert.equal(await held(),0,`the signature is not a note (system ${index}, ${p.x},${p.y})`);
       if(mobile)await touch('touchEnd');else await page.mouse.up();
     }
     assert.equal(await calls(),0,'no notes or chords were sounded');
@@ -78,6 +79,9 @@ async function checkKeySignaturePreview(page, {mobile=false,index=0,signCount,re
       const before=await scroll();
       await touch('touchStart',p);
       for(let dy=12;dy<=96;dy+=12)await touch('touchMove',{x:p.x,y:p.y-dy});
+      // Stop the finger before lifting it so inertia cannot move the next system
+      // between its geometry check and the following tap.
+      await page.waitForTimeout(160);
       await touch('touchEnd');
       assert.equal(await calls(),sounded,'a native swipe from the margin must not chirp');
       assert.equal(await seek(),start,'a native swipe from the margin must not seek');
