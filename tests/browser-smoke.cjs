@@ -10,6 +10,7 @@ const {chromium} = require(process.env.GUI_QA_NODE_MODULES
   ? path.join(process.env.GUI_QA_NODE_MODULES, 'playwright') : 'playwright');
 const {checkMeasureRests} = require('./browser-rest-layout.cjs');
 const {checkWrittenAccidentals} = require('./browser-written-accidentals.cjs');
+const {checkKeySignaturePreview} = require('./browser-key-signature-preview.cjs');
 const {checkCursorEdges} = require('./browser-cursor-layout.cjs');
 const {checkPanHolds} = require('./browser-pan-hold.cjs');
 const {checkNumericClicks, checkNumericWheel, checkVolumeDrag, checkBoostedAudio} = require('./browser-volume-drag.cjs');
@@ -322,6 +323,11 @@ async function main() {
           if (process.env.QA_UI_IMPORT_ONLY) continue;
           await page.evaluate(()=>localStorage.clear());
           await page.reload(); await settled();
+        }
+        if (!focused || process.env.QA_KEY_SIGNATURE_ONLY) {
+          results.push({viewport:mobile?'mobile':'desktop',signaturePreview:await checkKeySignaturePreview(page,{mobile})});
+          if(process.env.QA_KEY_SIGNATURE_ONLY)continue;
+          await page.reload();await settled();
         }
         if (!focused || process.env.QA_ACCIDENTALS_ONLY) {
           results.push({viewport:mobile?'mobile':'desktop',writtenAccidentals:await checkWrittenAccidentals(page,page,

@@ -1,3 +1,10 @@
+# Pitch preview in standard notation (2026-12-05)
+
+- A key signature is silent, including the gaps between its signs. Dragging
+  a held note into the signature releases it; dragging back resumes preview.
+  Neighboring notes and range notes still play. All new builds inherit this
+  behavior; existing standalone players need a rebuild to pick it up.
+
 # Rehearsal backing (2026-12-03)
 
 - Ref lists each human recording once. Select a source without changing any

@@ -12026,13 +12026,17 @@
   });
   elements.score.addEventListener("scroll", recordManualScoreScroll, { passive: true });
   elements.barScore.addEventListener("scroll", recordManualScoreScroll, { passive: true });
+  const onKeySignature = event => document.elementsFromPoint(event.clientX, event.clientY)
+    .some(node => node.closest('.melete-key-signature-hit'));
   elements.score.addEventListener("pointerdown", (event) => {
     if (event.target.closest(".score-note-layer")) return;
+    if (onKeySignature(event)) { hoverNote(null); return; }
     let note = standardNoteAtClientPoint(event.clientX, event.clientY);
     const chord = !note && standardChordTargetAtClientPoint(event.clientX, event.clientY);
     if (!note && !chord) note = standardNoteAtClientPoint(event.clientX, event.clientY, true);
     const preview = note || (chord ? { notes: chordNotesAtTick(chord.tick), fullChord: true } : null);
     const follow = (pointer) => {
+      if (onKeySignature(pointer)) return null;
       if (!chord) return standardNoteAtClientPoint(pointer.clientX, pointer.clientY, true);
       const target = standardChordTargetAtClientPoint(pointer.clientX, pointer.clientY, false);
       return target ? { notes: chordNotesAtTick(target.tick) } : null;
@@ -12048,7 +12052,7 @@
   });
   elements.score.addEventListener('pointermove',event=>{
     if(event.pointerType==='touch')return;
-    if(lyricInteractionTarget(event) || event.target.closest('.score-note-layer')) {hoverNote(null);return;}
+    if(lyricInteractionTarget(event) || event.target.closest('.score-note-layer') || onKeySignature(event)) {hoverNote(null);return;}
     const exact=standardNoteAtClientPoint(event.clientX,event.clientY);
     hoverNote(exact || (standardChordTargetAtClientPoint(event.clientX,event.clientY) ? null
       : standardNoteAtClientPoint(event.clientX,event.clientY,true)));

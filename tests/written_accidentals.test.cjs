@@ -92,6 +92,22 @@ test('adapter forces explicit symbols while preserving native accidental state a
   assert.equal(helper.applyAccidental(first),0,'reload drops stale note ownership');
 });
 
+test('only nonempty sharp, flat or cancellation signature groups get a silent staff rectangle',()=>{
+  const factory={staffId:'score',create:()=>({accidentalHelper:{},drawnLineCount:5,
+    getScoreY:step=>step*2,addPreBeatGlyph:g=>g})};
+  tools.install({...alpha,Environment:{defaultRenderers:[factory]}},doc([]));
+  const r=factory.create(),symbols=alpha.model.MusicFontSymbol;
+  for(const names of [[],['GClef'],['AccidentalSharp','GClef'],['AccidentalNatural'],['AccidentalFlat'],['AccidentalSharp','AccidentalSharp']]){
+    const glyphs=names.map((s,i)=>({symbol:symbols[s],x:6*i,width:4,getBoundingBoxTop:()=>-3,getBoundingBoxBottom:()=>10}));
+    let rect,ink=0;
+    const canvas={color:'ink',beginGroup:n=>assert.equal(n,'melete-key-signature-hit'),endGroup(){},fillRect:(...v)=>{rect=v;}};
+    r.addPreBeatGlyph({x:5,y:0,glyphs,paint(){ink++;}}).paint(20,30,canvas);
+    assert.equal(ink,1);
+    assert.equal(canvas.color,'ink');
+    assert.deepEqual(rect,names.length&&names.every(n=>n.startsWith('Accidental'))?[25,27,6*(names.length-1)+4,19]:undefined);
+  }
+});
+
 test('actual MusicXML import preserves note order for multi-voice chords and grace accidentals', () => {
   const xml=`<score-partwise><part-list><score-part id="P"><part-name>Voice</part-name></score-part></part-list><part id="P"><measure number="1">
     <attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>

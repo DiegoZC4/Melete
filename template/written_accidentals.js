@@ -106,8 +106,31 @@ const MeleteWrittenAccidentals = (() => {
       state = {marks: new WeakMap()};
       installed.set(factory, state);
       const create = factory.create;
+      const signs = new Set(['Sharp','Flat','Natural'].map(type => alpha.model.MusicFontSymbol['Accidental'+type]));
       factory.create = function(...args) {
         const renderer = create.apply(this, args), helper = renderer.accidentalHelper;
+        const addPrefix = renderer.addPreBeatGlyph;
+        renderer.addPreBeatGlyph = function(group) {
+          // Only the signature has an accidental-only group before the beats.
+          // Note accidentals and the separate range heads keep their usual hit targets.
+          if (group.glyphs?.length && group.glyphs.every(g => signs.has(g.symbol))) {
+            const paint = group.paint;
+            group.paint = function(x, y, canvas) {
+              paint.call(this, x, y, canvas);
+              const top = Math.min(renderer.getScoreY(0), ...this.glyphs.map(g => g.getBoundingBoxTop()));
+              const bottom = Math.max(renderer.getScoreY(2 * (renderer.drawnLineCount - 1)),
+                ...this.glyphs.map(g => g.getBoundingBoxBottom()));
+              const first = this.glyphs[0], last = this.glyphs.at(-1), color = canvas.color;
+              canvas.beginGroup('melete-key-signature-hit');
+              try {
+                canvas.color = new alpha.model.Color(0, 0, 0, 0);
+                canvas.fillRect(x + this.x + first.x, y + this.y + top,
+                  last.x + last.width - first.x, bottom - top);
+              } finally { canvas.color = color; canvas.endGroup(); }
+            };
+          }
+          return addPrefix.call(this, group);
+        };
         const apply = helper.applyAccidental;
         helper.applyAccidental = function(note) {
           const native = apply.call(this, note);
