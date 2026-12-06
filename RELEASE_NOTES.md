@@ -7,6 +7,9 @@
 
 # Silent scrolling from a staff header
 
+- The whole clef and signature column, including the space above, between and
+  below staves, is silent. At a line opening this includes the left gutter;
+  an inline signature change does not disable the music before it.
 - Start a scroll on the clef, key or time signature, or in the space around
   them, without sounding the nearest pitch or moving the playhead. Pressing
   an actual melody or range note still previews it immediately.

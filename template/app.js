@@ -12048,10 +12048,8 @@
   elements.score.addEventListener("scroll", recordManualScoreScroll, { passive: true });
   elements.barScore.addEventListener("scroll", recordManualScoreScroll, { passive: true });
   function onSilentStaffPrefix(event) {
-    const {clientX: x, clientY: y} = event, stack = document.elementsFromPoint(x, y);
-    if (stack.some(node => node.closest('.melete-key-signature-hit'))) return true;
-    return stack.some(node => node.closest('.melete-staff-prefix-hit'))
-      && !standardNoteAtClientPoint(x, y);
+    return document.elementsFromPoint(event.clientX, event.clientY)
+      .some(node => node.closest('.melete-staff-prefix-hit, .melete-key-signature-hit'));
   }
   elements.score.addEventListener("pointerdown", (event) => {
     if (event.target.closest(".score-note-layer")) return;

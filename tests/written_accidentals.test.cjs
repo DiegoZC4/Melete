@@ -126,8 +126,11 @@ test('the silent header stops before the range and beats, even when there are no
   r.createLinePreBeatGlyphs(true);
   r.addPreBeatGlyph(add('playable range',38,12));
   for(const g of groups)g.paint(100,50,canvas);
-  assert.deepEqual(rects,[[98,34,39,64]]);
+  assert.deepEqual(rects,[[100,0,37,1]],'inline changes do not extend before the barline');
   assert.deepEqual(rendered,['clef','time','gap','playable range']);
+  r.isFirstOfStaff=true;
+  for(const g of groups)g.paint(100,50,canvas);
+  assert.deepEqual(rects[1],[0,0,137,1],'the line opening also includes the left gutter');
   assert.equal(canvas.color,'ink');
 });
 

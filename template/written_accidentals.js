@@ -111,15 +111,15 @@ const MeleteWrittenAccidentals = (() => {
       const first = glyphs[0], last = glyphs.at(-1), paint = last.paint;
       last.paint = function(x, y, canvas) {
         paint.call(this, x, y, canvas);
-        const space = renderer.smuflMetrics.oneStaffSpace;
-        const left = first.x - space, right = last.x + last.width;
-        const top = renderer.getScoreY(0) - 2 * space;
-        const bottom = renderer.getScoreY(2 * (renderer.drawnLineCount - 1)) + 2 * space;
+        const left = renderer.isFirstOfStaff ? 0 : x + Math.max(0, first.x - renderer.smuflMetrics.oneStaffSpace);
+        const right = x + last.x + last.width;
+        if (right <= left) return;
         const color = canvas.color;
         canvas.beginGroup('melete-staff-prefix-hit');
         try {
           canvas.color = new model.Color(0, 0, 0, 0);
-          canvas.fillRect(x + left, y + top, right - left, bottom - top);
+          // The SVG stylesheet extends this column to the full system height.
+          canvas.fillRect(left, 0, right - left, 1);
         } finally { canvas.color = color; canvas.endGroup(); }
       };
     };

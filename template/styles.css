@@ -1634,6 +1634,7 @@ g[role="button"]:focus-visible .range-hit rect { stroke: var(--accent); stroke-w
 .bar-score.has-horizontal-overflow { overflow-x: auto; overflow-y: hidden; touch-action: pan-x pan-y; }
 .score .at-surface { min-width: var(--notation-content-width, 0); overflow: visible !important; }
 .score .at-surface-svg { overflow: visible; }
+.melete-staff-prefix-hit > rect { height: 100%; cursor: default; }
 
 .score .at-surface-svg,
 .bar-system svg { cursor: ew-resize; }
