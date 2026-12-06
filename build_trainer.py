@@ -908,6 +908,29 @@ def load_config(path: Path | None) -> dict[str, Any]:
     return value
 
 
+def phrase_cue_ranges(cues, playback):
+    """Resolve written lyric cues once; never change the playback or take reference."""
+    ranges = []
+    for cue in cues:
+        part = cue['part']
+        tracks = [p['index'] for p in playback['parts'] if p['name'] == part]
+        bar = cue['measure']
+        words = cue['syllables']
+        if len(tracks) != 1 or not 1 <= bar <= len(playback['measures']) or not words:
+            raise BuildError(f'Invalid phrase cue: {part!r}, measure {bar}')
+        start, length = playback['measures'][bar - 1][:2]
+        lane = sorted((t, text) for p, t, v, text in playback['lyrics']
+                      if p == tracks[0] and v == cue.get('verse', 0))
+        hits = [i for i, (t, _) in enumerate(lane) if start <= t < start + length
+                and [s for _, s in lane[i:i + len(words)]] == words]
+        if len(hits) != 1:
+            raise BuildError(f'Expected one {part!r} phrase at measure {bar}: {words!r}, found {len(hits)}')
+        i = hits[0]
+        end = lane[i + len(words)][0] if i + len(words) < len(lane) else playback['endTick']
+        ranges.append([tracks[0], lane[i][0], end])
+    return ranges
+
+
 def validate_reference(reference, playback):
     if reference.get('timing')!={k:playback[k] for k in ('division','endTick','measures','tempos')}:
         raise BuildError('Reference recording alignment is stale: score timing changed')
@@ -1922,6 +1945,9 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
                     ]).encode("utf-8"))
             atomic_write(playback_path, stable_json(playback, pretty=True))
 
+        if config.get('phraseCues'):
+            config['phraseCueRanges'] = phrase_cue_ranges(config['phraseCues'], playback)
+            atomic_write(config_path, stable_json(config, pretty=True))
         if syllables_path is not None:
             config["vowelTargets"]["tracks"] = read_json_object(syllables_path, "syllable timing")["tracks"]
             atomic_write(config_path, stable_json(config, pretty=True))

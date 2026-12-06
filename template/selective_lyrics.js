@@ -126,6 +126,7 @@ function decorateLyric(group, words) {
   const box = text.getBBox();
   if (!(box.width > 0 && box.height > 0)) return;
   group.classList.add("lyric-toggle");
+  if (words.every(word => phraseCueAt(word.events[0].part, word.events[0].tick))) text.classList.add('phrase-cue-lyric');
   group.dataset.lyricWords = [...new Set(words.map(word => word.id))].join(",");
   group.dataset.lyricParts = [...new Set(words.map(word => word.events[0].part))].join(",");
   group.setAttribute("role", "button");

@@ -1,4 +1,11 @@
-# Silent scrolling from a staff header (local)
+# Authored phrase cues
+
+- A score can mark one singer's phrase in red in standard notation and
+  Pitchbar. Set `phraseCues` in its song config with the part name, starting
+  measure (one-based) and exact written syllables. The cue includes the
+  melisma before the next word. It does not change any audio or stored take.
+
+# Silent scrolling from a staff header
 
 - Start a scroll on the clef, key or time signature, or in the space around
   them, without sounding the nearest pitch or moving the playhead. Pressing

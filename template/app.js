@@ -7342,15 +7342,36 @@
     return span && span.start <= tick ? span : null;
   }
 
-  function pitchStripe(defs, systemIndex, tracks, cache) {
-    if (tracks.length === 1) return mixerParts[tracks[0]].color;
-    const key = tracks.join("-");
+  function phraseCueAt(part, tick) {
+    return config.phraseCueRanges?.some(([track, from, until]) => part === track && from <= tick && tick < until);
+  }
+
+  function applyPhraseCueInk(score, model) {
+    if (!config.phraseCueRanges?.length) return;
+    const ink = new model.Color(200, 44, 50);
+    for (const track of score.tracks) for (const staff of track.staves) for (const bar of staff.bars) {
+      for (const voice of bar.voices) for (const beat of voice.beats) {
+        if (!phraseCueAt(track.index, beat.absolutePlaybackStart)) continue;
+        for (const note of beat.notes) {
+          note.style ??= new model.NoteStyle();
+          note.style.colors.set(model.NoteSubElement.StandardNotationNoteHead, ink);
+          note.style.colors.set(model.NoteSubElement.StandardNotationAccidentals, ink);
+        }
+      }
+    }
+  }
+
+  function pitchStripe(defs, systemIndex, tracks, cache, tick) {
+    const red = config.phraseCueRanges?.length ? tracks.filter(t => phraseCueAt(mixerParts[t].source, tick)) : [];
+    const color = t => red.includes(t) ? 'var(--recording-red)' : mixerParts[t].color;
+    if (tracks.length === 1) return color(tracks[0]);
+    const key = tracks.join("-") + (red.length ? "-red-" + red.join("-") : "");
     if (cache.has(key)) return cache.get(key);
     const id = `pitch-stripe-${systemIndex}-${key}`;
     const pattern = createSvgElement("pattern", { id, width: tracks.length * 6, height: 6, patternUnits: "userSpaceOnUse" });
     tracks.forEach((track, index) => {
       const stripe = createSvgElement("rect", { x: index * 6, y: 0, width: 6, height: 6 });
-      stripe.style.fill = mixerParts[track].color;
+      stripe.style.fill = color(track);
       pattern.append(stripe);
     });
     defs.append(pattern);
@@ -8079,7 +8100,7 @@
           'data-pitch':segment.pitch,'data-tracks':[...new Set(segment.tracks.map(i=>mixerParts[i].source))].join(','),
           'data-start':segment.startTick,'data-end':segment.endTick,
         });
-        note.style.fill = pitchStripe(defs, systemIndex, segment.tracks, patternCache);
+        note.style.fill = pitchStripe(defs, systemIndex, segment.tracks, patternCache, segment.startTick);
         svg.append(note);
       });
 
@@ -13127,6 +13148,7 @@
       restorePitchCapture();
 
       api.scoreLoaded.on((score) => {
+        applyPhraseCueInk(score, window.alphaTab.model);
         prepareWrittenAccidentals(score);
         applyWrittenChordNames(score);
         prepareWrittenDirections(score);

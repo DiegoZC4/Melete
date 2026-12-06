@@ -1,7 +1,26 @@
 import unittest
 from xml.etree import ElementTree as ET
 
-from build_trainer import BuildError, practice_lyric_corrections
+from build_trainer import BuildError, phrase_cue_ranges, practice_lyric_corrections
+
+
+class TestPhraseCues(unittest.TestCase):
+    score = {'parts':[{'index':0,'name':'High'},{'index':1,'name':'Low'}],
+             'measures':[[0,8,4,4],[8,8,4,4]], 'endTick':16,
+             'lyrics':[[p,t,0,s] for p in (0,1) for t,s in [(1,'a'),(6,'when'),(8,'fades'),(13,'our')]]}
+    cue = {'part':'Low','measure':1,'syllables':['when','fades']}
+
+    def test_scoped_cross_bar_highlight_includes_melisma_not_next_word(self):
+        self.assertEqual(phrase_cue_ranges([self.cue], self.score), [[1,6,13]])
+        self.assertEqual(phrase_cue_ranges([], self.score), [])
+
+    def test_changed_or_ambiguous_words_are_not_guessed(self):
+        for update in ({'part':'Missing'}, {'measure':2}, {'syllables':['fades','when']}):
+            with self.assertRaises(BuildError):
+                phrase_cue_ranges([{**self.cue,**update}], self.score)
+        repeated = {**self.score,'lyrics':self.score['lyrics'] + [[1,3,0,'a']]}
+        with self.assertRaises(BuildError):
+            phrase_cue_ranges([{**self.cue,'syllables':['a']}], repeated)
 
 
 class TestPracticeLyricCorrections(unittest.TestCase):

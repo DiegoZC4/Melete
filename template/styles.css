@@ -1755,6 +1755,7 @@ svg.is-auditioning-score { cursor: grabbing; }
 .at-surface-svg [fill="#222211" i] { fill: var(--notation-secondary); }
 .at-surface-svg [fill="#a5a5a5" i] { fill: var(--notation-staff); }
 .at-surface-svg [fill="#c80000" i] { fill: var(--notation-measure); }
+.at-surface-svg [fill="#c82c32" i], .at-surface-svg .phrase-cue-lyric, .bar-lyric-text.phrase-cue-lyric { fill: var(--recording-red); }
 .at-surface-svg [stroke="#000000" i] { stroke: var(--notation-ink); }
 .at-surface-svg > .score-pitch-trace { position: static; fill: none; }
 

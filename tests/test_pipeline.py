@@ -1374,7 +1374,8 @@ console.log(JSON.stringify(sweepSupersededStorage("autumn")));
         self.assertNotIn("fill: parts[", app)
         self.assertNotIn("fill: pitchStripe(", app)
         self.assertIn("note.style.fill = pitchStripe(", app)
-        self.assertIn("stripe.style.fill = mixerParts[track].color;", app)
+        self.assertIn("stripe.style.fill = color(track);", app)
+        self.assertIn("red.includes(t) ? 'var(--recording-red)' : mixerParts[t].color", app)
 
     def test_accent_follows_the_practice_part(self) -> None:
         app = (ROOT / "template" / "app.js").read_text(encoding="utf-8")

@@ -47,8 +47,13 @@ async function main() {
   const results = [], errors = [], requests = [];
   try {
     const project = path.join(temporary, 'player');
+    const cueConfig = path.join(temporary, 'phrase-cue.json');
+    if (process.env.QA_PHRASE_CUES_ONLY) await fs.writeFile(cueConfig,JSON.stringify({
+      phraseCues:[{part:'Bass',measure:1,syllables:['mm']}],defaults:{practicePart:'Bass'},
+    }));
     execFileSync(process.env.PYTHON || 'python3', [path.resolve(__dirname, '../build_trainer.py'),
-      path.join(__dirname, 'fixtures/shared-regressions.musicxml'), '--project-dir', project], {stdio: 'pipe'});
+      path.join(__dirname, 'fixtures/shared-regressions.musicxml'), '--project-dir', project,
+      ...(process.env.QA_PHRASE_CUES_ONLY ? ['--config',cueConfig] : [])], {stdio: 'pipe'});
     let html = await fs.readFile(path.join(project, 'dist/index.html'), 'utf8');
     const marker = 'engine = new GuideEngine(sequence);';
     assert.equal(html.split(marker).length, 2);
@@ -304,8 +309,17 @@ async function main() {
         page.on('pageerror', error => errors.push(error.message));
         const settled = () => page.waitForFunction(() => window.__qa && !__qa.busy &&
           document.querySelector('#playPause:not(:disabled)') && document.querySelector('#score svg, #barScore svg'));
-        await page.goto(origin);
+        await page.goto(process.env.QA_PHRASE_CUES_ONLY ? origin+'?part=Bass' : origin);
         await settled();
+        if(process.env.QA_PHRASE_CUES_ONLY) {
+          const cue = page.locator('#score .phrase-cue-lyric');
+          await cue.first().waitFor({state:'attached'});
+          assert.deepEqual(await cue.allTextContents(),['mm']);
+          assert.equal(await cue.evaluate(n=>n.closest('.lyric-toggle').dataset.lyricParts),'2');
+          assert.ok(await page.locator('#score [fill="#c82c32" i]').count(),'bass notehead has authored ink');
+          results.push({viewport:mobile?'mobile':'desktop',oneMatchingBassCue:true});
+          continue;
+        }
         if(process.env.QA_NUMBER_CLICKS_ONLY) {
           if(await page.locator('#partChooser').isVisible())await page.locator('#partChooserDismiss').click();
           if(await page.locator('#settingsToggle').getAttribute('aria-expanded')!=='true')await page.locator('#settingsToggle').click();
