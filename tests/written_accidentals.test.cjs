@@ -108,6 +108,29 @@ test('only nonempty sharp, flat or cancellation signature groups get a silent st
   }
 });
 
+test('the silent header stops before the range and beats, even when there are no sharps or flats',()=>{
+  const rendered=[],rects=[],groups=[];
+  const add=(name,x,width)=>({x,width,paint(){rendered.push(name);}});
+  const factory={staffId:'score',create:()=>({accidentalHelper:{},drawnLineCount:5,
+    smuflMetrics:{oneStaffSpace:8},getScoreY:step=>step*4,addPreBeatGlyph:g=>g,
+    createLinePreBeatGlyphs(change){
+      if(change)for(const g of [add('clef',6,12),add('time',23,10),add('gap',33,4)])this.addPreBeatGlyph(g);
+    }})};
+  tools.install({...alpha,Environment:{defaultRenderers:[factory]}},doc([]));
+  const r=factory.create(),nativeAdd=r.addPreBeatGlyph;
+  r.addPreBeatGlyph=function(g){groups.push(g);return nativeAdd.call(this,g);};
+  const canvas={color:'ink',beginGroup:n=>assert.equal(n,'melete-staff-prefix-hit'),
+    endGroup(){},fillRect:(...v)=>rects.push(v)};
+  r.createLinePreBeatGlyphs(false);
+  assert.equal(groups.length,0,'ordinary measures acquire no silent region');
+  r.createLinePreBeatGlyphs(true);
+  r.addPreBeatGlyph(add('playable range',38,12));
+  for(const g of groups)g.paint(100,50,canvas);
+  assert.deepEqual(rects,[[98,34,39,64]]);
+  assert.deepEqual(rendered,['clef','time','gap','playable range']);
+  assert.equal(canvas.color,'ink');
+});
+
 test('actual MusicXML import preserves note order for multi-voice chords and grace accidentals', () => {
   const xml=`<score-partwise><part-list><score-part id="P"><part-name>Voice</part-name></score-part></part-list><part id="P"><measure number="1">
     <attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>

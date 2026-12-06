@@ -1,3 +1,9 @@
+# Silent scrolling from a staff header (local)
+
+- Start a scroll on the clef, key or time signature, or in the space around
+  them, without sounding the nearest pitch or moving the playhead. Pressing
+  an actual melody or range note still previews it immediately.
+
 # Pitch preview in standard notation (2026-12-05)
 
 - A key signature is silent, including the gaps between its signs. Dragging

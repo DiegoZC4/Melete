@@ -98,6 +98,33 @@ const MeleteWrittenAccidentals = (() => {
     };
   }
 
+  // Only the native line prefix contains the clef, signature, meter and their
+  // spacing. The playable ambitus, bar number and first beat are added later.
+  function markStaffPrefix(renderer, model) {
+    const create = renderer.createLinePreBeatGlyphs;
+    if (!create) return;
+    renderer.createLinePreBeatGlyphs = function(...args) {
+      const glyphs = [], add = this.addPreBeatGlyph;
+      this.addPreBeatGlyph = function(glyph) { glyphs.push(glyph); return add.call(this, glyph); };
+      try { create.apply(this, args); } finally { this.addPreBeatGlyph = add; }
+      if (!glyphs.length) return;
+      const first = glyphs[0], last = glyphs.at(-1), paint = last.paint;
+      last.paint = function(x, y, canvas) {
+        paint.call(this, x, y, canvas);
+        const space = renderer.smuflMetrics.oneStaffSpace;
+        const left = first.x - space, right = last.x + last.width;
+        const top = renderer.getScoreY(0) - 2 * space;
+        const bottom = renderer.getScoreY(2 * (renderer.drawnLineCount - 1)) + 2 * space;
+        const color = canvas.color;
+        canvas.beginGroup('melete-staff-prefix-hit');
+        try {
+          canvas.color = new model.Color(0, 0, 0, 0);
+          canvas.fillRect(x + left, y + top, right - left, bottom - top);
+        } finally { canvas.color = color; canvas.endGroup(); }
+      };
+    };
+  }
+
   function install(alpha, documentXml) {
     const groups = fromXml(documentXml);
     const factory = alpha.Environment.defaultRenderers.find(item => item.staffId === 'score');
@@ -109,6 +136,7 @@ const MeleteWrittenAccidentals = (() => {
       const signs = new Set(['Sharp','Flat','Natural'].map(type => alpha.model.MusicFontSymbol['Accidental'+type]));
       factory.create = function(...args) {
         const renderer = create.apply(this, args), helper = renderer.accidentalHelper;
+        markStaffPrefix(renderer, alpha.model);
         const addPrefix = renderer.addPreBeatGlyph;
         renderer.addPreBeatGlyph = function(group) {
           // Only the signature has an accidental-only group before the beats.
