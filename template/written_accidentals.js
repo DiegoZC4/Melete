@@ -111,7 +111,7 @@ const MeleteWrittenAccidentals = (() => {
       const first = glyphs[0], last = glyphs.at(-1), paint = last.paint;
       last.paint = function(x, y, canvas) {
         paint.call(this, x, y, canvas);
-        const left = renderer.isFirstOfStaff ? 0 : x + Math.max(0, first.x - renderer.smuflMetrics.oneStaffSpace);
+        const left = renderer.isFirstOfStaff ? 0 : x + first.x - renderer.smuflMetrics.oneStaffSpace;
         const right = x + last.x + last.width;
         if (right <= left) return;
         const color = canvas.color;

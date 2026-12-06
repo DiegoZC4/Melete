@@ -126,7 +126,7 @@ test('the silent header stops before the range and beats, even when there are no
   r.createLinePreBeatGlyphs(true);
   r.addPreBeatGlyph(add('playable range',38,12));
   for(const g of groups)g.paint(100,50,canvas);
-  assert.deepEqual(rects,[[100,0,37,1]],'inline changes do not extend before the barline');
+  assert.deepEqual(rects,[[98,0,39,1]],'inline changes keep their leading space without blocking the earlier music');
   assert.deepEqual(rendered,['clef','time','gap','playable range']);
   r.isFirstOfStaff=true;
   for(const g of groups)g.paint(100,50,canvas);
