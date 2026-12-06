@@ -12,6 +12,10 @@ async function checkNoteHitAreas(frame, page) {
     const q=window.__qa||window.__probe,origin=document.getElementById('score').getBoundingClientRect();
     const lookup=q.api.boundsLookup||q.api.renderer.boundsLookup;
     const result=[], candidates=[];
+    const inMusic=(x,y)=>{
+      const stack=document.elementsFromPoint(x,y);
+      return stack[0]?.closest('#score')&&!stack.some(n=>n.closest('.melete-staff-prefix-hit,.melete-key-signature-hit'));
+    };
     for(let i=0;i<q.scoreMeasures.length;i++){
       const master=lookup.findMasterBarByIndex(i);
       for(const bar of master?.bars||[])for(const beat of bar.beats||[])for(const bound of beat.notes||[]){
@@ -20,7 +24,7 @@ async function checkNoteHitAreas(frame, page) {
           const x=Math.round(origin.left+b.x+dx),y=Math.round(origin.top+b.y+dy);
           if(candidates.length<12)candidates.push({x,y,element:document.elementFromPoint(x,y)?.outerHTML.slice(0,200),near:q.auditionNote(x,y,true)});
           if(x<0||x>=innerWidth||y<0||y>=innerHeight||q.auditionNote(x,y)||q.auditionChord(x,y))continue;
-          if(!document.elementFromPoint(x,y)?.closest('#score'))continue;
+          if(!inMusic(x,y))continue;
           const note=q.auditionNote(x,y,true);
           if(note&&!result.some(p=>p.note.key===note.key))result.push({x,y,note});
         }
@@ -30,12 +34,16 @@ async function checkNoteHitAreas(frame, page) {
     }
     if(result.length<2)throw Error('No two blank-space note targets in viewport: '+JSON.stringify({origin:origin.toJSON(),candidates}));
     const m=lookup.findMasterBarByIndex(0),sys=m.staffSystemBounds.realBounds;
+    // Chord-strip controls belong above actual music, not a fraction of a
+    // measure whose opening clef/signature may occupy most of its width.
+    const columns=new Set(m.bars.flatMap(bar=>bar.beats.flatMap(beat=>(beat.notes||[])
+      .map(n=>n.noteHeadBounds).filter(Boolean).map(b=>Math.round(origin.left+b.x+b.w/2)))));
     for(let y=Math.max(sys.y,m.lineAlignedBounds.y-44);y<m.lineAlignedBounds.y-2;y+=3){
-      for(const fraction of [.15,.3,.45,.55,.75]) {
-      const x=Math.round(origin.left+m.realBounds.x+m.realBounds.w*fraction),cy=Math.round(origin.top+y);
-      const chord=q.auditionChord(x,cy);
-      if(cy>0&&cy<innerHeight&&chord&&q.scoreNotes.some(n=>n[1]<=chord.tick&&n[2]>chord.tick)
-        &&!q.auditionNote(x,cy)&&document.elementFromPoint(x,cy)?.closest('#score')){result.push({x,y:cy,chord});break;}
+      for(const x of columns) {
+        const cy=Math.round(origin.top+y);
+        const chord=q.auditionChord(x,cy);
+        if(cy>0&&cy<innerHeight&&chord&&q.scoreNotes.some(n=>n[1]<=chord.tick&&n[2]>chord.tick)
+          &&!q.auditionNote(x,cy)&&inMusic(x,cy)){result.push({x,y:cy,chord});break;}
       }
       if(result.some(p=>p.chord))break;
     }
